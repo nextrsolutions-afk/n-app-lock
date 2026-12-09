@@ -1,68 +1,79 @@
 # N APP LOCK
 
-A privacy-first, standalone app-protection product for Android and iPhone (iOS). The two clients share platform-neutral security rules while using native operating-system protection APIs.
+A standalone, privacy-first app-protection project for Android and iOS. The Android client uses Kotlin and Jetpack Compose; the iOS client uses SwiftUI and Apple's Screen Time frameworks. The two platforms intentionally do not claim identical enforcement because their operating-system APIs differ.
 
 ## Project identity
 
-- **Application name:** N APP LOCK
-- **Android application ID:** `com.napplock.app`
-- **Android application ID:** `com.napplock.app`
-- **Shared core:** Kotlin Multiplatform
-- **Android UI:** Kotlin + Jetpack Compose / Material 3
-- **iOS UI:** SwiftUI
-- **Android baseline:** Android 10 (API 29), subject to device/API verification
-- **iOS baseline:** iOS 16 for the initial Screen Time API implementation, subject to verification
-- **Data policy:** Authentication secrets and protected-app preferences stay on-device. No account or cloud service is required.
+- Android application ID: `com.napplock.app`
+- Shared core: Kotlin Multiplatform
+- Android UI: Kotlin + Jetpack Compose / Material 3
+- iOS UI: SwiftUI
+- Android minimum runtime: API 29
+- Android target runtime: API 36 (compile SDK 37)
+- iOS initial deployment target: see Xcode project settings
+- Storage: local device only; no account or cloud sync
 
-## Product goals
+## Implemented Android functionality
 
-N APP LOCK will provide a polished app-locking experience with:
+- Two primary destinations: Overview and My Apps.
+- My Apps separates Locked Apps and Unlocked Apps, with launcher-visible app discovery, app icons, and System/User filters.
+- PIN setup and verification using an Android Keystore-backed key and PBKDF2-HMAC-SHA256 verifier. Raw PIN values are not persisted.
+- PIN recovery gated by Android strong biometric or device credential.
+- User-started foreground protection service using Usage Access and a user-approved overlay lock surface.
+- Failed-PIN throttling and persistent lockout state.
+- Screen-off clears temporary unlock state; screen-on/user-present restarts foreground probing.
+- Configurable post-unlock grace period: Until exit, 15, 30, or 60 seconds.
+- On-device security activity list for lock events and PIN success/failure, with a Clear action and a 100-event cap.
+- Permission and protection controls in the Settings overflow, not a third primary tab.
+- Automated Android unit tests and CI APK artifact generation.
 
-- A protected-app manager with search, app icons, selection, and lock status.
-- PIN authentication and Android system biometric authentication where available.
-- Secure local credential storage using Android Keystore-backed cryptography.
-- Clear permission onboarding and a privacy/permission status screen.
-- Automatic re-lock behavior, configurable grace periods, and screen-off handling.
-- A security activity view with minimal, local-only event history.
-- Light and dark themes with accessible, responsive layouts.
+### Android limitations
 
-## Platform architecture
+This is best-effort protection, not a system-level launch interceptor. Usage Access, overlay permission, background execution limits, multi-window behavior, and manufacturer battery policies affect reliability. The initial app inventory includes launcher-visible apps only; it is not a complete list of every installed package. The user must start protection and grant the required special access. No Device Admin or Device Owner mode is enabled. No camera-based intruder capture is implemented.
 
-- Shared domain models and validation live in `shared/`.
-- Android-specific security adapters live in the Android application.
-- iOS-specific security adapters use SwiftUI, Keychain, FamilyControls, and ManagedSettings.
-- Shared code must not contain platform identifiers that reveal private app names; iOS Family Controls tokens remain opaque.
+## Implemented iOS foundation
 
-## Android platform constraints
+- Two primary destinations: Overview and My Apps.
+- FamilyActivityPicker app/site selection, user-requested Family Controls authorization, and ManagedSettings shield application.
+- Locally persisted FamilyActivitySelection tokens and authorization status display.
+- Settings access from the My Apps overflow.
 
-A regular third-party Android app cannot guarantee that every app launch is intercepted on every device. App-launch detection and the lock gate depend on Android version, granted special access, background-start rules, and manufacturer battery-management behavior. The implementation must explain these limitations and never claim system-level enforcement.
+### iOS limitations and remaining work
 
-Accessibility access, overlay access, usage access, and device-administrator features will only be requested when a feature genuinely needs them. Each permission must have an in-app explanation and a clear route to Android Settings. Device-owner capabilities will not be claimed unless the device is actually provisioned as device owner.
+iOS does not allow an ordinary third-party app to intercept arbitrary app launches or enumerate all installed apps. Protection uses Apple's Screen Time authorization and shield model. The iOS client is a foundation, not a complete feature-parity app: standalone PIN/Face ID unlock, activity history, scheduling, and richer recovery/settings flows remain to be implemented. Distribution requires the appropriate Apple Family Controls entitlement and signing configuration. CI simulator builds do not constitute a signed App Store IPA or device-level validation.
 
-Biometric data is handled only by Android's biometric APIs; N APP LOCK must never read or store fingerprint/face templates.
+## Security and privacy
 
-## iOS platform constraints
+- No raw PIN or biometric templates are stored.
+- Android PIN verification uses Keystore-backed cryptography.
+- iOS app-selection tokens are kept local.
+- Security history stores event type, timestamp, and package identifier only; no PIN input or screen contents are logged.
+- Optional/high-risk capabilities remain disabled unless separately implemented and explicitly opted into.
+- No hidden camera capture, cloud upload, or silent monitoring is part of the current build.
 
-A normal iOS app cannot intercept every app launch like an unrestricted system-level app locker. N APP LOCK uses Apple's Screen Time frameworks for user-authorized shields and restrictions. Family Controls distribution entitlement approval is required before App Store distribution; development capability and distribution approval must be tracked separately. The app must explain the exact iOS behavior and never promise universal app blocking.
+## Verification status
 
-## Engineering principles
+CI is the source of truth for build/test status. Check the latest runs here:
 
-- Keep the project independent of any other application or repository.
-- Use stable, mutually compatible Android Gradle Plugin, Gradle, Kotlin, Compose, and AndroidX versions verified at build time.
-- Avoid preview, alpha, and beta dependencies in production builds.
-- Keep secrets out of source control and logs.
-- Add tests for credential verification, lock-state transitions, persistence, and recovery.
-- Verify builds, lint, and tests before reporting them as passing.
+- [Android CI](https://github.com/nextrsolutions-afk/n-app-lock/actions/workflows/android-ci.yml)
+- [iOS CI](https://github.com/nextrsolutions-afk/n-app-lock/actions/workflows/ios-ci.yml)
 
-## Planned milestones
+A successful Android workflow produces a debug APK artifact. A CI simulator build does not prove that all features work on a physical device. Before release, test app switching, lock timing, screen-off/on, permission revocation, reboot, lockout, and OEM battery behavior on supported Android devices; test authorization, selection, shields, and entitlement behavior on iOS devices.
 
-1. **Foundation:** Android app shell, Kotlin Multiplatform shared core, iOS SwiftUI shell, and CI.
-2. **Authentication:** Android Keystore + salted PIN verifier, Android BiometricPrompt, iOS Keychain + Face ID / device authentication, and recovery.
-3. **App selection:** Android launchable-app discovery and iOS FamilyActivityPicker.
-4. **Protection engines:** Android permission-aware detection and iOS FamilyControls / ManagedSettings / DeviceActivity.
-5. **Privacy and polish:** re-lock settings, privacy dashboard, local security activity, accessibility, and UI refinement.
-6. **Verification and delivery:** Android APK, iOS build, platform test reports, installation guidance, and known-limitations report.
+## Remaining engineering work
 
-## Status
+1. Complete normal Android biometric unlock in the lock flow (PIN remains available).
+2. Improve Android lifecycle/recovery behavior within modern foreground-service restrictions; do not assume boot auto-start is allowed.
+3. Add robust automated tests for unlock timeout, lockout persistence, history retention, and protection state transitions.
+4. Add iOS authentication/recovery and activity/settings flows that are supported by Apple's APIs.
+5. Add iOS DeviceActivity scheduling only where platform authorization and APIs support the use case.
+6. Verify current code on physical Android and iOS devices and document supported OEM/OS combinations.
+7. Produce signed release builds only after store entitlement, signing, privacy, and policy requirements are satisfied.
 
-Repository initialized. Implementation and verification status will be updated here as milestones are completed.
+## Build principles
+
+- Keep this repository independent of other applications.
+- Use native platform security APIs; never collect biometric templates.
+- Request special access only when a visible feature needs it.
+- Do not claim universal app blocking, complete package enumeration, or uninstall prevention.
+- Keep all limitations visible to users and verify builds/tests before calling a release complete.
