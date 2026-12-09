@@ -110,7 +110,14 @@ class ProtectionService : Service() {
         handler.post(poll)
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_RESET_ATTEMPTS) {
+            failedAttempts = 0
+            blockedUntil = 0L
+            securityPrefs.edit().putInt("failed_attempts", 0).putLong("blocked_until", 0L).commit()
+        }
+        return START_STICKY
+    }
 
     override fun onDestroy() {
         serviceDestroyed = true
@@ -268,6 +275,7 @@ class ProtectionService : Service() {
         private const val PREFS = "n_app_lock_settings"
         private const val PROTECTED_APPS = "protected_packages"
         private const val NOTIFICATION_ID = 7101
+        private const val ACTION_RESET_ATTEMPTS = "com.napplock.app.action.RESET_PIN_ATTEMPTS"
         private const val POLL_MS = 700L
 
         fun start(context: Context) {
@@ -277,6 +285,10 @@ class ProtectionService : Service() {
 
         fun stop(context: Context) {
             context.stopService(Intent(context, ProtectionService::class.java))
+        }
+
+        fun resetAttempts(context: Context) {
+            context.startService(Intent(context, ProtectionService::class.java).setAction(ACTION_RESET_ATTEMPTS))
         }
     }
 }
