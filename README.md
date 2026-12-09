@@ -19,6 +19,7 @@ A standalone, privacy-first app-protection project for Android and iOS. The Andr
 - My Apps separates Locked Apps and Unlocked Apps, with launcher-visible app discovery, app icons, and System/User filters.
 - PIN setup and verification using an Android Keystore-backed key and PBKDF2-HMAC-SHA256 verifier. Raw PIN values are not persisted.
 - PIN recovery gated by Android strong biometric or device credential.
+- Optional Android lock-screen biometric unlock using AndroidX BiometricPrompt; it is OFF by default and the app PIN remains available.
 - User-started foreground protection service using Usage Access and a user-approved overlay lock surface.
 - Failed-PIN throttling and persistent lockout state.
 - Screen-off clears temporary unlock state; screen-on/user-present restarts foreground probing.
@@ -47,6 +48,7 @@ iOS does not allow an ordinary third-party app to intercept arbitrary app launch
 - No raw PIN or biometric templates are stored.
 - Android PIN verification uses Keystore-backed cryptography.
 - iOS app-selection tokens are kept local.
+- iOS protection can be explicitly enabled or disabled after Family Controls authorization.
 - Security history stores event type, timestamp, and package identifier only; no PIN input or screen contents are logged.
 - Optional/high-risk capabilities remain disabled unless separately implemented and explicitly opted into.
 - No hidden camera capture, cloud upload, or silent monitoring is part of the current build.
@@ -62,7 +64,7 @@ A successful Android workflow produces a debug APK artifact. A CI simulator buil
 
 ## Remaining engineering work
 
-1. Complete normal Android biometric unlock in the lock flow (PIN remains available).
+1. Add biometric-unlock enrollment/availability diagnostics and validate the opt-in biometric flow on physical devices.
 2. Improve Android lifecycle/recovery behavior within modern foreground-service restrictions; do not assume boot auto-start is allowed.
 3. Add robust automated tests for unlock timeout, lockout persistence, history retention, and protection state transitions.
 4. Add iOS authentication/recovery and activity/settings flows that are supported by Apple's APIs.
