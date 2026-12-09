@@ -99,6 +99,8 @@ class ProtectionService : Service() {
                 }
             } catch (_: java.util.concurrent.RejectedExecutionException) {
                 probeInFlight = false
+                // A rejected probe must not permanently stop the protection loop.
+                if (!serviceDestroyed) handler.postDelayed(this, POLL_MS)
             }
         }
     }
@@ -287,7 +289,14 @@ class ProtectionService : Service() {
         }
 
         fun resetAttempts(context: Context) {
-            context.startService(Intent(context, ProtectionService::class.java).setAction(ACTION_RESET_ATTEMPTS))
+            // Recovery can be launched while the foreground service is stopped.
+            // Persist the reset directly instead of starting a background service
+            // from an Activity, which Android 8+ may reject.
+            context.getSharedPreferences("n_app_lock_attempts", Context.MODE_PRIVATE)
+                .edit()
+                .putInt("failed_attempts", 0)
+                .putLong("blocked_until", 0L)
+                .commit()
         }
     }
 }
