@@ -227,14 +227,25 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var selectedCount by remember { mutableIntStateOf(context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0) }
     var serviceRunning by remember { mutableStateOf(false) }
-    fun refreshHealth() {\n        granted = UsageAccess.isGranted(context)\n        overlayGranted = Settings.canDrawOverlays(context)\n        hasPin = PinCredentialStore(AndroidKeystoreVault(context)).hasCredential()\n        selectedCount = context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0\n        val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager\n        serviceRunning = activityManager.getRunningServices(100).orEmpty().any { it.service.className == ProtectionService::class.java.name }\n    }\n    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+    fun refreshHealth() {
+        granted = UsageAccess.isGranted(context)
+        overlayGranted = Settings.canDrawOverlays(context)
+        hasPin = PinCredentialStore(AndroidKeystoreVault(context)).hasCredential()
+        selectedCount = context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0
+        val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
+        serviceRunning = activityManager.getRunningServices(100).orEmpty().any { it.service.className == ProtectionService::class.java.name }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         granted = UsageAccess.isGranted(context)
         overlayGranted = Settings.canDrawOverlays(context)
         hasPin = PinCredentialStore(AndroidKeystoreVault(context)).hasCredential()
         selectedCount = context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0
     }
     Column(modifier.fillMaxSize().background(Ink).padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {\n            IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }\n            Text("Settings", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)\n        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
+            Text("Settings", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        }
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("1. Secure PIN", color = Color.White, fontWeight = FontWeight.Bold)
