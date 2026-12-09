@@ -17,7 +17,7 @@
         B10000000000000000000001 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
         B10000000000000000000002 /* NAppLockApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NAppLockApp.swift; sourceTree = "<group>"; };
         B10000000000000000000003 /* ProtectionPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtectionPickerView.swift; sourceTree = "<group>"; };
-        B10000000000000000000004 /* FamilyControlsManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyControls/FamilyControlsManager.swift; sourceTree = "<group>"; };
+        B10000000000000000000004 /* FamilyControlsManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Security/FamilyControlsManager.swift; sourceTree = "<group>"; };
         B10000000000000000000005 /* KeychainVault.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Security/KeychainVault.swift; sourceTree = "<group>"; };
         B10000000000000000000006 /* NAppLock.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = NAppLock.entitlements; sourceTree = "<group>"; };
         B10000000000000000000007 /* NAppLock.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NAppLock.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -39,7 +39,6 @@
                 B10000000000000000000006 /* NAppLock.entitlements */,
                 D10000000000000000000002 /* Products */,
             );
-            path = ..;
             sourceTree = "<group>";
         };
         D10000000000000000000002 /* Products */ = {
