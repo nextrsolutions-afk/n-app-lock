@@ -263,6 +263,8 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     var confirmPin by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
     var savingPin by remember { mutableStateOf(false) }
+    val settingsPrefs = remember { context.getSharedPreferences(PREFS, 0) }
+    var unlockTimeout by remember { mutableIntStateOf(settingsPrefs.getInt("unlock_timeout_seconds", 0)) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -332,7 +334,25 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         }
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("2. Required permissions", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("2. Automatic re-lock", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Choose how long an app stays unlocked after the correct PIN. Screen-off always locks again.", color = Muted, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0, 15, 30, 60).forEach { seconds ->
+                        FilterChip(
+                            selected = unlockTimeout == seconds,
+                            onClick = {
+                                unlockTimeout = seconds
+                                settingsPrefs.edit().putInt("unlock_timeout_seconds", seconds).apply()
+                            },
+                            label = { Text(if (seconds == 0) "Until exit" else "${seconds}s") }
+                        )
+                    }
+                }
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("3. Required permissions", color = Color.White, fontWeight = FontWeight.Bold)
                 Text("Usage access: ${if (granted) "Granted" else "Required"}", color = if (granted) Mint else Muted)
                 Button(onClick = { context.startActivity(UsageAccess.settingsIntent()) }) { Text("Open Usage Access settings") }
                 Text("Display over other apps: ${if (overlayGranted) "Granted" else "Required"}", color = if (overlayGranted) Mint else Muted)
@@ -341,7 +361,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         }
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("3. Start protection", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("4. Start protection", color = Color.White, fontWeight = FontWeight.Bold)
                 Text("$selectedCount apps selected", color = Muted)
                 Text("Protection service: ${if (serviceRunning) "Running" else "Stopped"}", color = if (serviceRunning) Mint else Muted)
                 Button(
