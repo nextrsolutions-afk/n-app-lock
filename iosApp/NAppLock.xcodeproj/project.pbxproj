@@ -39,6 +39,7 @@
                 B10000000000000000000006 /* NAppLock.entitlements */,
                 D10000000000000000000002 /* Products */,
             );
+            path = iosApp;
             sourceTree = "<group>";
         };
         D10000000000000000000002 /* Products */ = {
