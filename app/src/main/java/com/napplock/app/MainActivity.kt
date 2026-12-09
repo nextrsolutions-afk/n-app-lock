@@ -1,11 +1,16 @@
 package com.napplock.app
 
+import android.Manifest
 import android.app.ActivityManager
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
@@ -36,6 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.napplock.app.apps.InstalledApp
 import com.napplock.app.apps.InstalledAppRepository
 import com.napplock.app.apps.UsageAccess
@@ -227,6 +233,16 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     var confirmPin by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
     var savingPin by remember { mutableStateOf(false) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            ProtectionService.start(context)
+            message = "Protection service started. Its ongoing notification is enabled."
+        } else {
+            message = "Notification permission is required so protection remains visible. Enable notifications in Android Settings to continue."
+        }
+    }
     val scope = rememberCoroutineScope()
     var selectedCount by remember { mutableIntStateOf(context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0) }
     var serviceRunning by remember { mutableStateOf(false) }
@@ -296,7 +312,14 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                             !hasPin -> message = "Create your secure PIN first."
                             !granted -> message = "Grant Usage Access first."
                             !overlayGranted -> message = "Allow Display over other apps first."
-                            else -> { ProtectionService.start(context); message = "Protection service started. Keep its notification enabled." }
+                            else -> {
+                                if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    ProtectionService.start(context)
+                                    message = "Protection service started. Its ongoing notification is enabled."
+                                }
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
