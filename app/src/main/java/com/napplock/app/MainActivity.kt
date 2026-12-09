@@ -18,6 +18,8 @@ import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,6 +32,9 @@ import androidx.compose.ui.unit.sp
 import com.napplock.app.apps.InstalledApp
 import com.napplock.app.apps.InstalledAppRepository
 import com.napplock.app.apps.UsageAccess
+import com.napplock.app.protection.ProtectionService
+import com.napplock.app.security.AndroidKeystoreVault
+import com.napplock.app.security.PinCredentialStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -175,19 +180,80 @@ private fun AppsScreen(modifier: Modifier = Modifier) {
 private fun SettingsScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var granted by remember { mutableStateOf(UsageAccess.isGranted(context)) }
+    var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
+    var hasPin by remember { mutableStateOf(PinCredentialStore(AndroidKeystoreVault(context)).hasCredential()) }
+    var showPinDialog by remember { mutableStateOf(false) }
+    var pin by remember { mutableStateOf("") }
+    var confirmPin by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf<String?>(null) }
+    val selectedCount = context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0
     Column(modifier.fillMaxSize().background(Ink).padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Settings", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        Text("Protection setup", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Usage access", color = Color.White, fontWeight = FontWeight.Bold)
-                Text(if (granted) "Permission granted" else "Permission not granted", color = if (granted) Mint else Muted)
-                Button(onClick = {
-                    context.startActivity(UsageAccess.settingsIntent())
-                    granted = UsageAccess.isGranted(context)
-                }) { Text("Open Android permission settings") }
-                Text("Return here after enabling access. Android may restrict background app monitoring; this permission alone does not create a working app lock.", color = Muted, fontSize = 12.sp)
+                Text("1. Secure PIN", color = Color.White, fontWeight = FontWeight.Bold)
+                Text(if (hasPin) "A secure PIN is saved on this device." else "Create a 6–12 digit PIN before enabling protection.", color = Muted)
+                Button(onClick = { showPinDialog = true }) { Text(if (hasPin) "Change PIN" else "Create PIN") }
             }
         }
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("2. Required permissions", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Usage access: ${if (granted) "Granted" else "Required"}", color = if (granted) Mint else Muted)
+                Button(onClick = { context.startActivity(UsageAccess.settingsIntent()) }) { Text("Open Usage Access settings") }
+                Text("Display over other apps: ${if (overlayGranted) "Granted" else "Required"}", color = if (overlayGranted) Mint else Muted)
+                Button(onClick = { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))) }) { Text("Allow display over other apps") }
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("3. Start protection", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("$selectedCount apps selected", color = Muted)
+                Button(
+                    onClick = {
+                        granted = UsageAccess.isGranted(context)
+                        overlayGranted = Settings.canDrawOverlays(context)
+                        hasPin = PinCredentialStore(AndroidKeystoreVault(context)).hasCredential()
+                        when {
+                            selectedCount == 0 -> message = "Choose at least one app in My apps first."
+                            !hasPin -> message = "Create your secure PIN first."
+                            !granted -> message = "Grant Usage Access first."
+                            !overlayGranted -> message = "Allow Display over other apps first."
+                            else -> { ProtectionService.start(context); message = "Protection service started. Keep its notification enabled." }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Enable app protection") }
+                OutlinedButton(onClick = { ProtectionService.stop(context); message = "Protection service stopped." }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.Stop, null); Spacer(Modifier.width(8.dp)); Text("Stop protection")
+                }
+                Text("Protection uses a user-started foreground monitor, Usage Access and an approved overlay. Battery restrictions and some device manufacturers can affect reliability.", color = Muted, fontSize = 12.sp)
+                message?.let { Text(it, color = Mint, fontSize = 12.sp) }
+            }
+        }
+    }
+    if (showPinDialog) {
+        AlertDialog(
+            onDismissRequest = { showPinDialog = false; pin = ""; confirmPin = "" },
+            title = { Text(if (hasPin) "Change secure PIN" else "Create secure PIN") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(12) }, label = { Text("New PIN") }, singleLine = true)
+                    OutlinedTextField(value = confirmPin, onValueChange = { confirmPin = it.filter(Char::isDigit).take(12) }, label = { Text("Confirm PIN") }, singleLine = true)
+                    Text("Use 6–12 digits. Avoid repeated or sequential numbers.", color = Muted, fontSize = 12.sp)
+                    message?.let { Text(it, color = Color(0xFFFF7777), fontSize = 12.sp) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (pin != confirmPin) message = "PINs do not match."
+                    else runCatching { PinCredentialStore(AndroidKeystoreVault(context)).create(pin) }
+                        .onSuccess { hasPin = true; showPinDialog = false; message = "PIN saved securely." }
+                        .onFailure { message = it.message ?: "PIN could not be saved." }
+                }) { Text("Save PIN") }
+            },
+            dismissButton = { TextButton(onClick = { showPinDialog = false; pin = ""; confirmPin = "" }) { Text("Cancel") } }
+        )
     }
 }
 

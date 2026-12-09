@@ -1,0 +1,222 @@
+package com.napplock.app.protection
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.provider.Settings
+import android.view.Gravity
+import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
+import android.content.Context.INPUT_METHOD_SERVICE
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import com.napplock.app.apps.ForegroundAppProbe
+import com.napplock.app.apps.UsageAccess
+import com.napplock.app.security.AndroidKeystoreVault
+import com.napplock.app.security.PinCredentialStore
+import java.util.concurrent.Executors
+
+/**
+ * User-started foreground monitor. Uses Usage Access as a detection signal and
+ * a user-approved overlay as the lock surface. OEM battery policies can still
+ * affect monitoring; this is not a kernel-level launch interceptor.
+ */
+class ProtectionService : Service() {
+    private val handler = Handler(Looper.getMainLooper())
+    private val worker = Executors.newSingleThreadExecutor()
+    private lateinit var probe: ForegroundAppProbe
+    private lateinit var windowManager: WindowManager
+    private var lockView: LinearLayout? = null
+    private var lockedPackage: String? = null
+    private var unlockedPackage: String? = null
+    private var lastProbePackage: String? = null
+    private var failedAttempts = 0
+    private var blockedUntil = 0L
+
+    private val poll = object : Runnable {
+        override fun run() {
+            if (!UsageAccess.isGranted(this@ProtectionService) || !Settings.canDrawOverlays(this@ProtectionService)) {
+                removeLock()
+                stopSelf()
+                return
+            }
+            val current = runCatching { probe.latestResumedPackage(12_000L) }.getOrNull()
+            if (current != null && current != lastProbePackage) {
+                if (unlockedPackage != current) unlockedPackage = null
+                lastProbePackage = current
+            }
+            val protected = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getStringSet(PROTECTED_APPS, emptySet()).orEmpty()
+            if (current != null && current in protected && current != packageName && current != unlockedPackage) {
+                if (lockedPackage != current) {
+                    removeLock()
+                    lockedPackage = current
+                }
+                if (lockView == null) showLock(current)
+            } else if (current != lockedPackage) {
+                removeLock()
+            }
+            handler.postDelayed(this, POLL_MS)
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        probe = ForegroundAppProbe(this)
+        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        startForeground(NOTIFICATION_ID, buildNotification())
+        handler.post(poll)
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+
+    override fun onDestroy() {
+        handler.removeCallbacks(poll)
+        removeLock()
+        worker.shutdownNow()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun buildNotification(): Notification {
+        val channelId = "n_app_lock_protection"
+        if (Build.VERSION.SDK_INT >= 26) {
+            val channel = NotificationChannel(channelId, "App protection", NotificationManager.IMPORTANCE_LOW)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channelId) else Notification.Builder(this)
+        return builder.setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setContentTitle("N APP LOCK is active")
+            .setContentText("Monitoring the apps you selected")
+            .setOngoing(true)
+            .build()
+    }
+
+    private fun showLock(target: String) {
+        val title = TextView(this).apply {
+            text = "App protected"
+            textSize = 24f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+        }
+        val subtitle = TextView(this).apply {
+            text = "Enter your N APP LOCK PIN to continue"
+            textSize = 14f
+            setTextColor(0xFFB8C2D8.toInt())
+            gravity = Gravity.CENTER
+        }
+        val pin = EditText(this).apply {
+            hint = "6–12 digit PIN"
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            setTextColor(Color.WHITE)
+            setHintTextColor(0xFF9AA6C2.toInt())
+            gravity = Gravity.CENTER
+        }
+        val error = TextView(this).apply {
+            text = ""
+            setTextColor(0xFFFF7777.toInt())
+            gravity = Gravity.CENTER
+        }
+        val unlock = Button(this).apply {
+            text = "Unlock app"
+            setOnClickListener {
+                if (System.currentTimeMillis() < blockedUntil) {
+                    error.text = "Too many attempts. Try again later."
+                    return@setOnClickListener
+                }
+                val entered = pin.text?.toString().orEmpty()
+                isEnabled = false
+                worker.execute {
+                    val valid = runCatching {
+                        PinCredentialStore(AndroidKeystoreVault(this@ProtectionService)).verify(entered)
+                    }.getOrDefault(false)
+                    handler.post {
+                        isEnabled = true
+                        pin.text?.clear()
+                        if (valid) {
+                            failedAttempts = 0
+                            unlockedPackage = target
+                            removeLock()
+                        } else {
+                            failedAttempts++
+                            if (failedAttempts >= 5) {
+                                blockedUntil = System.currentTimeMillis() + 30_000L
+                                failedAttempts = 0
+                                error.text = "Too many attempts. Locked for 30 seconds."
+                            } else {
+                                error.text = "Incorrect PIN. Attempts left: ${5 - failedAttempts}"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(48, 40, 48, 40)
+            setBackgroundColor(0xFF0B1020.toInt())
+            addView(title, matchParams())
+            addView(subtitle, matchParams())
+            addView(pin, matchParams())
+            addView(error, matchParams())
+            addView(unlock, matchParams())
+        }
+        lockView = panel
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_DIM_BEHIND or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.CENTER
+            dimAmount = 0.92f
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        }
+        runCatching { windowManager.addView(panel, params) }.onFailure {
+            lockView = null
+            Toast.makeText(this, "Could not show lock screen. Check Display over other apps permission.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun matchParams() = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+    ).apply { bottomMargin = 18 }
+
+    private fun removeLock() {
+        lockView?.let { view -> runCatching { windowManager.removeView(view) } }
+        lockView = null
+        lockedPackage = null
+    }
+
+    companion object {
+        private const val PREFS = "n_app_lock_settings"
+        private const val PROTECTED_APPS = "protected_packages"
+        private const val NOTIFICATION_ID = 7101
+        private const val POLL_MS = 700L
+
+        fun start(context: Context) {
+            val intent = Intent(context, ProtectionService::class.java)
+            if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
+        }
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, ProtectionService::class.java))
+        }
+    }
+}
