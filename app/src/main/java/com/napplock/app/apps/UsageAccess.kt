@@ -29,6 +29,13 @@ class ForegroundAppProbe(private val context: Context) {
     private var lastQueryTime = 0L
     private var foregroundPackage: String? = null
 
+    /** Forget the pre-screen-off foreground state so stale app events cannot keep a lock open. */
+    @Synchronized
+    fun resetForegroundState() {
+        foregroundPackage = null
+        lastQueryTime = System.currentTimeMillis()
+    }
+
     @Synchronized
     fun latestResumedPackage(): String? {
         if (!UsageAccess.isGranted(context)) {
@@ -55,7 +62,7 @@ class ForegroundAppProbe(private val context: Context) {
                 // A pause/stop is not proof that the user left this app. Android can
                 // emit these transiently while showing system UI, changing activities,
                 // or bringing an overlay into focus. Clearing here makes the lock
-                // disappear on the next 700 ms poll. Keep the last resumed package
+                // disappear on the next poll. Keep the last resumed package
                 // until a different activity actually reports RESUMED.
                 UsageEvents.Event.ACTIVITY_RESUMED -> foregroundPackage = event.packageName
             }
