@@ -1,4 +1,5 @@
 import SwiftUI
+import FamilyControls
 
 struct ContentView: View {
     @StateObject private var familyControls = FamilyControlsManager()
@@ -8,11 +9,8 @@ struct ContentView: View {
             OverviewView()
                 .tabItem { Label("Overview", systemImage: "lock.shield") }
 
-            ProtectionView(manager: familyControls)
-                .tabItem { Label("Protection", systemImage: "square.grid.2x2") }
-
-            SettingsView()
-                .tabItem { Label("Settings", systemImage: "slider.horizontal.3") }
+            MyAppsView(manager: familyControls)
+                .tabItem { Label("My Apps", systemImage: "square.grid.2x2") }
         }
         .tint(Color(red: 0.55, green: 0.49, blue: 1.0))
         .preferredColorScheme(.dark)
@@ -28,7 +26,7 @@ private struct OverviewView: View {
                         .font(.system(size: 14, weight: .bold, design: .rounded))
                         .tracking(2)
                         .foregroundStyle(.mint)
-                    Text("Your privacy,\nyour rules.")
+                    Text("Your privacy,\\nyour rules.")
                         .font(.system(size: 34, weight: .bold, design: .rounded))
                 }
 
@@ -36,7 +34,7 @@ private struct OverviewView: View {
                     Label("Privacy overview", systemImage: "lock.shield")
                         .font(.headline)
                         .foregroundStyle(.mint)
-                    Text("Choose the apps and schedules you want to manage.")
+                    Text("Your protected apps and security status at a glance.")
                         .foregroundStyle(.secondary)
                     Text("iOS protection uses Apple's Screen Time capabilities and requires your authorization.")
                         .font(.footnote)
@@ -55,32 +53,73 @@ private struct OverviewView: View {
 }
 
 @available(iOS 16.0, *)
-private struct ProtectionView: View {
+private struct MyAppsView: View {
     @ObservedObject var manager: FamilyControlsManager
+    @State private var selectedList = "Locked Apps"
 
     var body: some View {
         NavigationStack {
-            ProtectionPickerView(manager: manager)
-                .navigationTitle("Protection")
+            VStack(spacing: 16) {
+                Picker("App status", selection: $selectedList) {
+                    Text("Locked Apps").tag("Locked Apps")
+                    Text("Unlocked Apps").tag("Unlocked Apps")
+                }
+                .pickerStyle(.segmented)
+
+                if selectedList == "Locked Apps" {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Selected for protection")
+                            .font(.headline)
+                        Text("\(manager.selection.applicationTokens.count) apps selected")
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    ProtectionPickerView(manager: manager)
+                } else {
+                    ContentUnavailableView(
+                        "Unlocked Apps",
+                        systemImage: "lock.open",
+                        description: Text("Apple does not provide third-party apps with a complete installed-app inventory. Use Apple's app selection control under Locked Apps to choose which apps N APP LOCK should shield.")
+                    )
+                }
+
+                Spacer(minLength: 0)
+            }
+            .padding(20)
+            .navigationTitle("My Apps")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Menu {
+                        NavigationLink {
+                            SettingsView()
+                        } label: {
+                            Label("Settings", systemImage: "gear")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .accessibilityLabel("More options")
+                    }
+                }
+            }
         }
     }
 }
 
 private struct SettingsView: View {
     var body: some View {
-        NavigationStack {
-            List {
-                Section("Security") {
-                    Label("Authentication", systemImage: "faceid")
-                    Label("Privacy controls", systemImage: "hand.raised")
-                }
-                Section("About") {
-                    Text("N APP LOCK")
-                    Text("iOS client foundation")
-                        .foregroundStyle(.secondary)
-                }
+        List {
+            Section("Security") {
+                Label("Authentication", systemImage: "faceid")
+                Label("Privacy controls", systemImage: "hand.raised")
             }
-            .navigationTitle("Settings")
+            Section("About") {
+                Text("N APP LOCK")
+                Text("iOS client foundation")
+                    .foregroundStyle(.secondary)
+            }
         }
+        .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
