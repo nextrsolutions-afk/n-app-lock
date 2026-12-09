@@ -30,7 +30,7 @@ jobs:
         with:
           gradle-version: 9.8.1
       - name: Verify Android app and shared module
-        run: gradle --no-daemon :app:assembleDebug :app:testDebugUnitTest :shared:compileCommonMainKotlinMetadata
+        run: gradle --no-daemon :app:assembleDebug :app:testDebugUnitTest :shared:testAndroidHostTest
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
