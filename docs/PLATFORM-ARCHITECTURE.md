@@ -115,3 +115,41 @@ The activation flow is:
 Each milestone requires unit tests and Android/iOS CI. Device-specific behavior
 must additionally be tested on physical Android hardware and a signed iPhone
 build before it is described as device-verified.
+
+
+## Product navigation decision (supersedes any earlier navigation sketches)
+
+The app has exactly **two primary destinations**:
+
+1. **Overview**
+2. **My Apps**
+
+There is no Settings destination in the bottom navigation and no third
+primary Settings tab.
+
+### My Apps screen
+
+- The My Apps screen contains two in-screen lists/segments:
+  - **Locked Apps**: apps the user has selected for protection.
+  - **Unlocked Apps**: apps the user has not selected for protection, or whose
+    protection is currently not active. The UI must distinguish "not selected"
+    from "temporarily unlocked" if temporary unlock state is introduced.
+- The top app bar has a subtle overflow (three-dot) menu.
+- **Settings** is accessed from that overflow menu. It is intentionally a
+  secondary, less prominent destination—not a bottom navigation item.
+- Advanced Security features are grouped inside Settings, not exposed as
+  additional main tabs or cluttering Overview/My Apps.
+- Overview remains a concise status dashboard and does not duplicate the
+  settings catalogue.
+
+This placement follows Android's current design guidance: settings are usually
+secondary navigation and can be placed in the top app bar menu/overflow when
+they are not a primary user journey. Keep the Settings label explicit.
+
+### Opt-in permission flow
+
+Every optional feature starts OFF (except basic local health diagnostics, which
+may report status without requesting additional access). Tapping a feature's
+switch opens a brief explanation first. Only the user's explicit continuation
+triggers the platform permission/authorization request. Denial leaves that
+feature OFF and does not disable core app locking.
