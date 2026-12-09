@@ -290,6 +290,15 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                 Text("1. Secure PIN", color = Color.White, fontWeight = FontWeight.Bold)
                 Text(if (hasPin) "A secure PIN is saved on this device." else "Create a 6–12 digit PIN before enabling protection.", color = Muted)
                 Button(onClick = { showPinDialog = true }) { Text(if (hasPin) "Change PIN" else "Create PIN") }
+                if (hasPin) {
+                    OutlinedButton(
+                        onClick = {
+                            context.startActivity(Intent(context, PinRecoveryActivity::class.java))
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Forgot PIN? Recover with phone security") }
+                    Text("Use your Android screen lock or supported fingerprint to verify before setting a new app PIN.", color = Muted, fontSize = 11.sp)
+                }
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
