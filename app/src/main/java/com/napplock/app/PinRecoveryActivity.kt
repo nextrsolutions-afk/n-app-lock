@@ -1,0 +1,155 @@
+package com.napplock.app
+
+import android.app.AlertDialog
+import android.content.Context
+import android.os.Bundle
+import android.text.InputType
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import com.napplock.app.security.AndroidKeystoreVault
+import com.napplock.app.security.PinCredentialStore
+import java.util.concurrent.Executor
+
+/**
+ * Offline PIN recovery gated by the Android device's own secure credential or
+ * a strong enrolled biometric. This activity is internal and never exported.
+ */
+class PinRecoveryActivity : FragmentActivity() {
+    private val authenticators =
+        BiometricManager.Authenticators.BIOMETRIC_STRONG or
+            BiometricManager.Authenticators.DEVICE_CREDENTIAL
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val store = PinCredentialStore(AndroidKeystoreVault(this))
+        if (!store.hasCredential()) {
+            Toast.makeText(this, "No app PIN is configured on this device.", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
+
+        val availability = BiometricManager.from(this).canAuthenticate(authenticators)
+        if (availability != BiometricManager.BIOMETRIC_SUCCESS) {
+            showUnavailableMessage(availability)
+            return
+        }
+
+        val executor: Executor = ContextCompat.getMainExecutor(this)
+        val prompt = BiometricPrompt(this, executor, object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                super.onAuthenticationSucceeded(result)
+                showNewPinDialog()
+            }
+
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                super.onAuthenticationError(errorCode, errString)
+                if (errorCode != BiometricPrompt.ERROR_USER_CANCELED &&
+                    errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON &&
+                    errorCode != BiometricPrompt.ERROR_CANCELED
+                ) {
+                    Toast.makeText(this@PinRecoveryActivity, errString, Toast.LENGTH_LONG).show()
+                }
+                finish()
+            }
+
+            override fun onAuthenticationFailed() {
+                super.onAuthenticationFailed()
+                Toast.makeText(this@PinRecoveryActivity, "Authentication not recognized. Try again.", Toast.LENGTH_SHORT).show()
+            }
+        })
+
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Recover N APP LOCK PIN")
+            .setSubtitle("Verify with your phone's screen lock or a strong biometric")
+            .setAllowedAuthenticators(authenticators)
+            .build()
+        prompt.authenticate(promptInfo)
+    }
+
+    private fun showUnavailableMessage(status: Int) {
+        val message = when (status) {
+            BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED ->
+                "Set up a secure screen lock or enroll a supported fingerprint/biometric in Android Settings, then try recovery again."
+            BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE ->
+                "This device does not provide supported biometric hardware. Recovery requires a secure Android screen lock."
+            BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE ->
+                "Android authentication is temporarily unavailable. Try again later."
+            else ->
+                "A secure Android screen lock or supported biometric is required for PIN recovery."
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Secure recovery unavailable")
+            .setMessage(message)
+            .setPositiveButton("OK") { _, _ -> finish() }
+            .setOnCancelListener { finish() }
+            .show()
+    }
+
+    private fun showNewPinDialog() {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 8, 48, 0)
+        }
+        val explanation = TextView(this).apply {
+            text = "Android verified your device identity. Create a new 6–12 digit N APP LOCK PIN."
+            gravity = Gravity.START
+        }
+        val newPin = EditText(this).apply {
+            hint = "New PIN"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            setSingleLine(true)
+        }
+        val confirmPin = EditText(this).apply {
+            hint = "Confirm new PIN"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            setSingleLine(true)
+        }
+        content.addView(explanation, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        content.addView(newPin, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        content.addView(confirmPin, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Set a new PIN")
+            .setView(content)
+            .setNegativeButton("Cancel") { _, _ -> finish() }
+            .setPositiveButton("Save PIN", null)
+            .setOnCancelListener { finish() }
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val candidate = newPin.text?.toString().orEmpty()
+                val confirmation = confirmPin.text?.toString().orEmpty()
+                if (candidate != confirmation) {
+                    confirmPin.error = "PINs do not match."
+                    return@setOnClickListener
+                }
+                val result = runCatching {
+                    PinCredentialStore(AndroidKeystoreVault(this)).create(candidate)
+                    getSharedPreferences("n_app_lock_attempts", Context.MODE_PRIVATE)
+                        .edit()
+                        .putInt("failed_attempts", 0)
+                        .putLong("blocked_until", 0L)
+                        .commit()
+                }
+                result.onSuccess {
+                    Toast.makeText(this, "Your N APP LOCK PIN has been reset.", Toast.LENGTH_LONG).show()
+                    dialog.dismiss()
+                    finish()
+                }.onFailure {
+                    newPin.error = it.message ?: "PIN could not be saved."
+                }
+            }
+        }
+        dialog.show()
+    }
+}
