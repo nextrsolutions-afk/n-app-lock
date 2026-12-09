@@ -1,0 +1,28 @@
+package com.napplock.app.protection
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class UnlockTimeoutPolicyTest {
+    @Test fun zeroMeansUntilExit() {
+        assertEquals(0L, UnlockTimeoutPolicy.deadline(10_000L, 0))
+        assertFalse(UnlockTimeoutPolicy.isExpired(0L, Long.MAX_VALUE))
+    }
+
+    @Test fun positiveTimeoutExpiresAtDeadline() {
+        val deadline = UnlockTimeoutPolicy.deadline(10_000L, 15)
+        assertEquals(25_000L, deadline)
+        assertFalse(UnlockTimeoutPolicy.isExpired(deadline, 24_999L))
+        assertTrue(UnlockTimeoutPolicy.isExpired(deadline, 25_000L))
+    }
+
+    @Test fun timeoutIsClampedToOneHour() {
+        assertEquals(3_610_000L, UnlockTimeoutPolicy.deadline(10_000L, 99_999))
+    }
+
+    @Test fun negativeTimeoutBecomesUntilExit() {
+        assertEquals(0L, UnlockTimeoutPolicy.deadline(10_000L, -10))
+    }
+}
