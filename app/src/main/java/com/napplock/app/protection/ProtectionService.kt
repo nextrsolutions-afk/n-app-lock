@@ -131,6 +131,17 @@ class ProtectionService : Service() {
         super.onCreate()
         probe = ForegroundAppProbe(this)
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        val screenFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(screenStateReceiver, screenFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(screenStateReceiver, screenFilter)
+        }
+        screenReceiverRegistered = true
         failedAttempts = securityPrefs.getInt("failed_attempts", 0).coerceIn(0, 100)
         blockedUntil = securityPrefs.getLong("blocked_until", 0L).coerceAtLeast(0L)
         startForeground(NOTIFICATION_ID, buildNotification())
@@ -161,6 +172,10 @@ class ProtectionService : Service() {
     override fun onDestroy() {
         serviceDestroyed = true
         handler.removeCallbacks(poll)
+        if (screenReceiverRegistered) {
+            runCatching { unregisterReceiver(screenStateReceiver) }
+            screenReceiverRegistered = false
+        }
         if (screenReceiverRegistered) {
             runCatching { unregisterReceiver(screenStateReceiver) }
             screenReceiverRegistered = false
