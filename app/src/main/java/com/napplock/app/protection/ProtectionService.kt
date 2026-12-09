@@ -103,7 +103,7 @@ class ProtectionService : Service() {
         super.onCreate()
         probe = ForegroundAppProbe(this)
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        failedAttempts = securityPrefs.getInt("failed_attempts", 0).coerceIn(0, 4)
+        failedAttempts = securityPrefs.getInt("failed_attempts", 0).coerceIn(0, 100)
         blockedUntil = securityPrefs.getLong("blocked_until", 0L).coerceAtLeast(0L)
         startForeground(NOTIFICATION_ID, buildNotification())
         handler.post(poll)
@@ -185,18 +185,28 @@ class ProtectionService : Service() {
                             unlockedPackage = target
                             removeLock()
                         } else {
-                            failedAttempts++
-                            if (failedAttempts >= 5) {
-                                blockedUntil = System.currentTimeMillis() + 30_000L
-                                failedAttempts = 0
+                            failedAttempts = (failedAttempts + 1).coerceAtMost(100)
+                            if (failedAttempts % 5 == 0) {
+                                val lockoutMs = when {
+                                    failedAttempts >= 20 -> 60 * 60_000L
+                                    failedAttempts >= 15 -> 30 * 60_000L
+                                    failedAttempts >= 10 -> 5 * 60_000L
+                                    else -> 30_000L
+                                }
+                                blockedUntil = System.currentTimeMillis() + lockoutMs
                                 securityPrefs.edit()
-                                    .putInt("failed_attempts", 0)
+                                    .putInt("failed_attempts", failedAttempts)
                                     .putLong("blocked_until", blockedUntil)
                                     .commit()
-                                error.text = "Too many attempts. Locked for 30 seconds."
+                                val lockoutMinutes = (lockoutMs / 60_000L).coerceAtLeast(1)
+                                error.text = if (lockoutMs < 60_000L) {
+                                    "Too many attempts. Locked for 30 seconds."
+                                } else {
+                                    "Too many attempts. Locked for $lockoutMinutes minutes."
+                                }
                             } else {
                                 securityPrefs.edit().putInt("failed_attempts", failedAttempts).commit()
-                                error.text = "Incorrect PIN. Attempts left: ${5 - failedAttempts}"
+                                error.text = "Incorrect PIN. ${5 - (failedAttempts % 5)} attempts until temporary lockout."
                             }
                         }
                     }
