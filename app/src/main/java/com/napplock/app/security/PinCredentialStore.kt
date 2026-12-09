@@ -13,7 +13,8 @@ class PinCredentialStore(
     private val vault: SecureVault,
     private val random: SecureRandom = SecureRandom()
 ) {
-    fun hasCredential(): Boolean = vault.read(STORAGE_KEY) != null
+    /** A damaged or invalidated vault must not crash Settings during status checks. */
+    fun hasCredential(): Boolean = runCatching { vault.read(STORAGE_KEY) != null }.getOrDefault(false)
 
     fun create(pin: String) {
         val validation = PinPolicy.validate(pin)
