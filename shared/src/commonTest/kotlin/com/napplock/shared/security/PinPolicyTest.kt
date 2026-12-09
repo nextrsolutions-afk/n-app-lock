@@ -34,4 +34,24 @@ class PinPolicyTest {
     fun rejectsNonDigitInput() {
         assertFalse(PinPolicy.validate("12ab56").accepted)
     }
+    @Test
+    fun securityPreferencesDefaultToSafeLocalSettings() {
+        val preferences = SecurityPreferences()
+        assertTrue(preferences.lockOnScreenOff)
+        assertTrue(preferences.relockDelaySeconds == 0)
+        assertFalse(preferences.biometricEnabled)
+    }
+
+    @Test
+    fun securityPreferencesRejectOutOfRangeRelockDelay() {
+        val rejected = runCatching { SecurityPreferences(relockDelaySeconds = 301) }.isFailure
+        assertTrue(rejected)
+    }
+
+    @Test
+    fun securityPreferencesAcceptConfiguredBiometricOptIn() {
+        val preferences = SecurityPreferences(biometricEnabled = true, relockDelaySeconds = 60)
+        assertTrue(preferences.biometricEnabled)
+        assertTrue(preferences.relockDelaySeconds == 60)
+    }
 }
