@@ -222,6 +222,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
     var hasPin by remember { mutableStateOf(PinCredentialStore(AndroidKeystoreVault(context)).hasCredential()) }
     var showPinDialog by remember { mutableStateOf(false) }
+    var currentPin by remember { mutableStateOf("") }
     var pin by remember { mutableStateOf("") }
     var confirmPin by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
@@ -310,10 +311,13 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     }
     if (showPinDialog) {
         AlertDialog(
-            onDismissRequest = { showPinDialog = false; pin = ""; confirmPin = "" },
+            onDismissRequest = { showPinDialog = false; currentPin = ""; pin = ""; confirmPin = "" },
             title = { Text(if (hasPin) "Change secure PIN" else "Create secure PIN") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (hasPin) {
+                        OutlinedTextField(value = currentPin, onValueChange = { currentPin = it.filter(Char::isDigit).take(12) }, label = { Text("Current PIN") }, singleLine = true)
+                    }
                     OutlinedTextField(value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(12) }, label = { Text("New PIN") }, singleLine = true)
                     OutlinedTextField(value = confirmPin, onValueChange = { confirmPin = it.filter(Char::isDigit).take(12) }, label = { Text("Confirm PIN") }, singleLine = true)
                     Text("Use 6–12 digits. Avoid repeated or sequential numbers.", color = Muted, fontSize = 12.sp)
@@ -324,19 +328,30 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                 TextButton(
                     enabled = !savingPin,
                     onClick = {
-                        if (pin != confirmPin) {
+                        if (hasPin && currentPin.isBlank()) {
+                            message = "Enter your current PIN."
+                        } else if (pin != confirmPin) {
                             message = "PINs do not match."
                         } else {
                             savingPin = true
                             val candidate = pin
+                            val previous = currentPin
+                            val changingExistingPin = hasPin
                             scope.launch {
                                 val result = withContext(Dispatchers.IO) {
-                                    runCatching { PinCredentialStore(AndroidKeystoreVault(context)).create(candidate) }
+                                    runCatching {
+                                        val store = PinCredentialStore(AndroidKeystoreVault(context))
+                                        if (changingExistingPin && !store.verify(previous)) {
+                                            throw IllegalArgumentException("Current PIN is incorrect.")
+                                        }
+                                        store.create(candidate)
+                                    }
                                 }
                                 savingPin = false
                                 result.onSuccess {
                                     hasPin = true
                                     showPinDialog = false
+                                    currentPin = ""
                                     pin = ""
                                     confirmPin = ""
                                     message = "PIN saved securely."
@@ -348,7 +363,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                     }
                 ) { Text(if (savingPin) "Saving…" else "Save PIN") }
             },
-            dismissButton = { TextButton(onClick = { showPinDialog = false; pin = ""; confirmPin = "" }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showPinDialog = false; currentPin = ""; pin = ""; confirmPin = "" }) { Text("Cancel") } }
         )
     }
 }
