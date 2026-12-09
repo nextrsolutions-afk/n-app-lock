@@ -5,7 +5,9 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
+import android.content.BroadcastReceiver
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Build
@@ -46,6 +48,26 @@ class ProtectionService : Service() {
     private val securityPrefs by lazy { getSharedPreferences("n_app_lock_attempts", MODE_PRIVATE) }
     private var failedAttempts = 0
     private var blockedUntil = 0L
+    private var screenReceiverRegistered = false
+
+    private val screenStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    // Never carry a temporary app unlock across a screen-off event.
+                    unlockedPackage = null
+                    lastProbePackage = null
+                    removeLock()
+                }
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
+                    if (!serviceDestroyed) {
+                        handler.removeCallbacks(poll)
+                        handler.post(poll)
+                    }
+                }
+            }
+        }
+    }
 
     private val poll = object : Runnable {
         override fun run() {
@@ -112,6 +134,18 @@ class ProtectionService : Service() {
         failedAttempts = securityPrefs.getInt("failed_attempts", 0).coerceIn(0, 100)
         blockedUntil = securityPrefs.getLong("blocked_until", 0L).coerceAtLeast(0L)
         startForeground(NOTIFICATION_ID, buildNotification())
+        val screenFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(screenStateReceiver, screenFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(screenStateReceiver, screenFilter)
+        }
+        screenReceiverRegistered = true
         handler.post(poll)
     }
 
@@ -127,6 +161,10 @@ class ProtectionService : Service() {
     override fun onDestroy() {
         serviceDestroyed = true
         handler.removeCallbacks(poll)
+        if (screenReceiverRegistered) {
+            runCatching { unregisterReceiver(screenStateReceiver) }
+            screenReceiverRegistered = false
+        }
         removeLock()
         probeWorker.shutdownNow()
         pinWorker.shutdownNow()
