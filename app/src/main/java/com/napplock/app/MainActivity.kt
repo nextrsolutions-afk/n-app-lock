@@ -282,6 +282,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("3. Start protection", color = Color.White, fontWeight = FontWeight.Bold)
                 Text("$selectedCount apps selected", color = Muted)
+                Text("Protection service: ${if (serviceRunning) "Running" else "Stopped"}", color = if (serviceRunning) Mint else Muted)
                 Button(
                     onClick = {
                         granted = UsageAccess.isGranted(context)
