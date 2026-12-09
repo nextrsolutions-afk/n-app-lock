@@ -30,5 +30,10 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-enabled app protection using Usage Access and an approved overlay lock screen." />
         </service>
+        <activity
+            android:name=".PinRecoveryActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
     </application>
 </manifest>
