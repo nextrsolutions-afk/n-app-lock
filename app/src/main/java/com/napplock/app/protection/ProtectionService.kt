@@ -52,7 +52,11 @@ class ProtectionService : Service() {
                 return
             }
             val current = runCatching { probe.latestResumedPackage() }.getOrNull()
-            if (current != null && current != lastProbePackage) {
+            if (current == null) {
+                // Leaving an app (or turning the screen off) ends its temporary unlock.
+                unlockedPackage = null
+                lastProbePackage = null
+            } else if (current != lastProbePackage) {
                 if (unlockedPackage != current) unlockedPackage = null
                 lastProbePackage = current
             }
