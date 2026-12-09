@@ -122,7 +122,10 @@ private struct SettingsView: View {
             Section("Protection health") {
                 LabeledContent("Screen Time authorization", value: manager.isAuthorized ? "Granted" : "Not granted")
                 LabeledContent("Apps selected", value: "\(manager.selection.applicationTokens.count)")
-                Text("iOS app restrictions depend on Apple's Screen Time authorization and approved capabilities. This status check does not request additional access.")
+                Toggle("Protection enabled", isOn: $manager.protectionEnabled)
+                    .disabled(!manager.isAuthorized)
+                Button("Refresh authorization status") { manager.refreshAuthorizationStatus() }
+                Text("Turn protection off to remove N APP LOCK shields. iOS restrictions depend on Apple's Screen Time authorization and approved capabilities.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
