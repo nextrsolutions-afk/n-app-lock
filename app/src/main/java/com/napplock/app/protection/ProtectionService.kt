@@ -26,6 +26,7 @@ import com.napplock.app.apps.ForegroundAppProbe
 import com.napplock.app.apps.UsageAccess
 import com.napplock.app.security.AndroidKeystoreVault
 import com.napplock.app.security.PinCredentialStore
+import com.napplock.app.security.SecurityHistory
 import java.util.concurrent.Executors
 
 /**
@@ -123,7 +124,10 @@ class ProtectionService : Service() {
                                 removeLock()
                                 lockedPackage = current
                             }
-                            if (lockView == null) showLock(current)
+                            if (lockView == null) {
+                                SecurityHistory.record(this@ProtectionService, "App locked", current)
+                                showLock(current)
+                            }
                         } else if (current != lockedPackage) {
                             removeLock()
                         }
@@ -247,6 +251,7 @@ class ProtectionService : Service() {
                             failedAttempts = 0
                             blockedUntil = 0L
                             securityPrefs.edit().putInt("failed_attempts", 0).putLong("blocked_until", 0L).commit()
+                            SecurityHistory.record(this@ProtectionService, "PIN accepted", target)
                             unlockedPackage = target
                             val timeoutSeconds = getSharedPreferences(PREFS, MODE_PRIVATE)
                                 .getInt("unlock_timeout_seconds", 0).coerceIn(0, 3600)
@@ -254,6 +259,7 @@ class ProtectionService : Service() {
                                 System.currentTimeMillis() + timeoutSeconds * 1_000L
                             removeLock()
                         } else {
+                            SecurityHistory.record(this@ProtectionService, "Incorrect PIN", target)
                             failedAttempts = (failedAttempts + 1).coerceAtMost(100)
                             if (failedAttempts % 5 == 0) {
                                 val lockoutMs = when {
