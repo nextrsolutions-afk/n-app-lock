@@ -17,7 +17,8 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.*
@@ -70,20 +71,20 @@ private fun NAppLockTheme(content: @Composable () -> Unit) {
 @Composable
 private fun NAppLockRoot() {
     var selectedTab by remember { mutableIntStateOf(0) }
+    var showSettings by remember { mutableStateOf(false) }
     Scaffold(
         containerColor = Ink,
         bottomBar = {
             NavigationBar(containerColor = Panel) {
-                NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Icon(Icons.Rounded.Security, "Overview") }, label = { Text("Overview") })
-                NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, icon = { Icon(Icons.Rounded.Apps, "Apps") }, label = { Text("My apps") })
-                NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, icon = { Icon(Icons.Rounded.Settings, "Settings") }, label = { Text("Settings") })
+                NavigationBarItem(selectedTab == 0, { selectedTab = 0; showSettings = false }, icon = { Icon(Icons.Rounded.Security, "Overview") }, label = { Text("Overview") })
+                NavigationBarItem(selectedTab == 1, { selectedTab = 1; showSettings = false }, icon = { Icon(Icons.Rounded.Apps, "My Apps") }, label = { Text("My Apps") })
             }
         }
     ) { padding ->
-        when (selectedTab) {
-            0 -> OverviewScreen(Modifier.padding(padding), onSetup = { selectedTab = 1 })
-            1 -> AppsScreen(Modifier.padding(padding))
-            else -> SettingsScreen(Modifier.padding(padding))
+        when {
+            selectedTab == 0 -> OverviewScreen(Modifier.padding(padding), onSetup = { selectedTab = 1; showSettings = false })
+            showSettings -> SettingsScreen(Modifier.padding(padding), onBack = { showSettings = false })
+            else -> AppsScreen(Modifier.padding(padding), onOpenSettings = { showSettings = true })
         }
     }
 }
@@ -140,7 +141,7 @@ private fun OverviewScreen(modifier: Modifier = Modifier, onSetup: () -> Unit) {
 }
 
 @Composable
-private fun AppsScreen(modifier: Modifier = Modifier) {
+private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit) {
     val context = LocalContext.current
     var apps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -148,28 +149,55 @@ private fun AppsScreen(modifier: Modifier = Modifier) {
     var selected by remember {
         mutableStateOf(context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.toSet() ?: emptySet())
     }
+    var selectedList by remember { mutableIntStateOf(0) }
+    var menuExpanded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         apps = withContext(Dispatchers.IO) {
             InstalledAppRepository(context.packageManager).loadLaunchableApps(context.packageName)
         }
         loading = false
     }
-    Column(modifier.fillMaxSize().background(Ink).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Choose protected apps", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Text("Choose the apps you want N APP LOCK to protect. Your selection is saved on this device.", color = Muted, fontSize = 13.sp)
+    val visibleApps = apps.filter { app ->
+        app.label.contains(search, ignoreCase = true) &&
+            (if (selectedList == 0) app.packageName in selected else app.packageName !in selected)
+    }
+    Column(modifier.fillMaxSize().background(Ink).padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Column {
+                Text("My Apps", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("Manage which apps are protected", color = Muted, fontSize = 12.sp)
+            }
+            Box {
+                IconButton(onClick = { menuExpanded = true }) {
+                    Icon(Icons.Rounded.MoreVert, contentDescription = "More options", tint = Color.White)
+                }
+                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Settings") },
+                        leadingIcon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
+                        onClick = { menuExpanded = false; onOpenSettings() }
+                    )
+                }
+            }
+        }
+        TabRow(selectedTabIndex = selectedList, containerColor = Panel, contentColor = Accent) {
+            Tab(selected = selectedList == 0, onClick = { selectedList = 0 }, text = { Text("Locked Apps (${selected.size})") })
+            Tab(selected = selectedList == 1, onClick = { selectedList = 1 }, text = { Text("Unlocked Apps (${(apps.size - selected.size).coerceAtLeast(0)})") })
+        }
         OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search apps") })
-        Text("${selected.size} selected", color = Mint, fontWeight = FontWeight.SemiBold)
         when {
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            apps.isEmpty() -> Text("No launchable apps were found on this device.", color = Muted)
-            else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(apps.filter { it.label.contains(search, ignoreCase = true) }) { app ->
+            visibleApps.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Text(if (selectedList == 0) "No locked apps yet. Select an app from Unlocked Apps." else "No unlocked apps found.", color = Muted)
+            }
+            else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(visibleApps, key = { it.packageName }) { app ->
                     val checked = app.packageName in selected
                     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(app.label, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                Text(app.packageName, color = Muted, fontSize = 10.sp)
+                                Text(if (checked) "Protected app" else "Not protected", color = Muted, fontSize = 10.sp)
                             }
                             Switch(checked = checked, onCheckedChange = { enabled ->
                                 selected = if (enabled) selected + app.packageName else selected - app.packageName
@@ -184,7 +212,7 @@ private fun AppsScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SettingsScreen(modifier: Modifier = Modifier) {
+private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     val context = LocalContext.current
     var granted by remember { mutableStateOf(UsageAccess.isGranted(context)) }
     var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
@@ -203,7 +231,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier) {
         selectedCount = context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0
     }
     Column(modifier.fillMaxSize().background(Ink).padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Protection setup", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically) {\n            IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }\n            Text("Settings", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)\n        }
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("1. Secure PIN", color = Color.White, fontWeight = FontWeight.Bold)
