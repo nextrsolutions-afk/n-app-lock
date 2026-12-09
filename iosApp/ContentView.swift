@@ -129,8 +129,21 @@ private struct SettingsView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
+            Section("Security activity") {
+                if manager.recentActivity.isEmpty {
+                    Text("No security activity recorded yet.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(manager.recentActivity.enumerated()), id: \.offset) { _, item in
+                        Text(item).font(.footnote)
+                    }
+                }
+                Button("Clear activity history", role: .destructive) {
+                    manager.clearActivity()
+                }
+            }
             Section("Advanced Security") {
-                Text("Optional security features will appear here when their platform implementation and opt-in permission flow are ready.")
+                Text("Intruder camera capture and device-admin controls are not included. iOS only exposes Apple's authorized Screen Time controls.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
