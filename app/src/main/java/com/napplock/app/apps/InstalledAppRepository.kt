@@ -2,14 +2,20 @@ package com.napplock.app.apps
 
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
 import android.os.Build
 
 data class InstalledApp(
     val packageName: String,
-    val label: String
+    val label: String,
+    val icon: Drawable,
+    val isSystemApp: Boolean
 )
 
-/** Lists launchable apps visible under Android package-visibility rules. */
+/**
+ * Lists launchable apps visible under Android package-visibility rules.
+ * This intentionally does not request QUERY_ALL_PACKAGES.
+ */
 class InstalledAppRepository(private val packageManager: PackageManager) {
     fun loadLaunchableApps(excludedPackage: String): List<InstalledApp> {
         val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -28,12 +34,15 @@ class InstalledAppRepository(private val packageManager: PackageManager) {
             val appInfo = activityInfo.applicationInfo
             val packageName = appInfo.packageName
             if (packageName == excludedPackage) return@mapNotNull null
+            val systemFlags = PackageManager.FLAG_SYSTEM or PackageManager.FLAG_UPDATED_SYSTEM_APP
             InstalledApp(
                 packageName = packageName,
-                label = resolveInfo.loadLabel(packageManager).toString()
+                label = resolveInfo.loadLabel(packageManager).toString(),
+                icon = resolveInfo.loadIcon(packageManager),
+                isSystemApp = (appInfo.flags and systemFlags) != 0
             )
         }
             .distinctBy(InstalledApp::packageName)
-            .sortedBy { it.label.lowercase() }
+            .sortedWith(compareBy<InstalledApp>({ it.isSystemApp }, { it.label.lowercase() }))
     }
 }
