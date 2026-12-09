@@ -8,6 +8,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -243,7 +244,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
         serviceRunning = activityManager.getRunningServices(100).orEmpty().any { it.service.className == ProtectionService::class.java.name }
     }
-    Column(modifier.fillMaxSize().background(Ink).padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
             Text("Settings", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
