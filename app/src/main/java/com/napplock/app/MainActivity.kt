@@ -22,6 +22,8 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -90,8 +92,12 @@ private fun NAppLockRoot() {
 private fun OverviewScreen(modifier: Modifier = Modifier, onSetup: () -> Unit) {
     val context = LocalContext.current
     var usageGranted by remember { mutableStateOf(UsageAccess.isGranted(context)) }
-    val protectedCount = remember {
-        context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0
+    var protectedCount by remember {
+        mutableIntStateOf(context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0)
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        usageGranted = UsageAccess.isGranted(context)
+        protectedCount = context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0
     }
     Column(
         modifier = modifier.fillMaxSize().background(Ink).padding(horizontal = 22.dp, vertical = 20.dp),
@@ -189,7 +195,13 @@ private fun SettingsScreen(modifier: Modifier = Modifier) {
     var message by remember { mutableStateOf<String?>(null) }
     var savingPin by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val selectedCount = context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0
+    var selectedCount by remember { mutableIntStateOf(context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        granted = UsageAccess.isGranted(context)
+        overlayGranted = Settings.canDrawOverlays(context)
+        hasPin = PinCredentialStore(AndroidKeystoreVault(context)).hasCredential()
+        selectedCount = context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0
+    }
     Column(modifier.fillMaxSize().background(Ink).padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Protection setup", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
