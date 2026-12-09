@@ -51,7 +51,7 @@ class ProtectionService : Service() {
                 stopSelf()
                 return
             }
-            val current = runCatching { probe.latestResumedPackage(12_000L) }.getOrNull()
+            val current = runCatching { probe.latestResumedPackage() }.getOrNull()
             if (current != null && current != lastProbePackage) {
                 if (unlockedPackage != current) unlockedPackage = null
                 lastProbePackage = current
