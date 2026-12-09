@@ -54,4 +54,22 @@ class PinPolicyTest {
         assertTrue(preferences.biometricEnabled)
         assertTrue(preferences.relockDelaySeconds == 60)
     }
+
+    @Test
+    fun unlockWindowUsesNoExpiryForUntilExit() {
+        assertTrue(UnlockWindowPolicy.expiresAt(1_000L, 0) == null)
+    }
+
+    @Test
+    fun unlockWindowExpiresAtConfiguredTime() {
+        val expires = UnlockWindowPolicy.expiresAt(1_000L, 30)
+        assertTrue(expires == 31_000L)
+        assertFalse(UnlockWindowPolicy.isExpired(expires, 30_999L))
+        assertTrue(UnlockWindowPolicy.isExpired(expires, 31_000L))
+    }
+
+    @Test
+    fun unlockWindowRejectsInvalidDelay() {
+        assertTrue(runCatching { UnlockWindowPolicy.expiresAt(0L, 301) }.isFailure)
+    }
 }
