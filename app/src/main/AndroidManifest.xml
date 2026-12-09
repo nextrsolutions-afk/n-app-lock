@@ -31,6 +31,11 @@
                 android:value="User-enabled app protection using Usage Access and an approved overlay lock screen." />
         </service>
         <activity
+            android:name=".BiometricUnlockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <activity
             android:name=".PinRecoveryActivity"
             android:exported="false"
             android:excludeFromRecents="true"
