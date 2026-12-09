@@ -1,22 +1,18 @@
 import SwiftUI
 
 struct ContentView: View {
+    @StateObject private var familyControls = FamilyControlsManager()
+
     var body: some View {
         TabView {
             OverviewView()
-                .tabItem {
-                    Label("Overview", systemImage: "lock.shield")
-                }
+                .tabItem { Label("Overview", systemImage: "lock.shield") }
 
-            ProtectionView()
-                .tabItem {
-                    Label("Protection", systemImage: "square.grid.2x2")
-                }
+            ProtectionView(manager: familyControls)
+                .tabItem { Label("Protection", systemImage: "square.grid.2x2") }
 
             SettingsView()
-                .tabItem {
-                    Label("Settings", systemImage: "slider.horizontal.3")
-                }
+                .tabItem { Label("Settings", systemImage: "slider.horizontal.3") }
         }
         .tint(Color(red: 0.55, green: 0.49, blue: 1.0))
         .preferredColorScheme(.dark)
@@ -42,7 +38,7 @@ private struct OverviewView: View {
                         .foregroundStyle(.mint)
                     Text("Choose the apps and schedules you want to manage.")
                         .foregroundStyle(.secondary)
-                    Text("iOS protection requires your authorization and Apple's supported Screen Time capabilities.")
+                    Text("iOS protection uses Apple's Screen Time capabilities and requires your authorization.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -58,15 +54,14 @@ private struct OverviewView: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct ProtectionView: View {
+    @ObservedObject var manager: FamilyControlsManager
+
     var body: some View {
         NavigationStack {
-            ContentUnavailableView(
-                "Protection setup",
-                systemImage: "hand.raised.square",
-                description: Text("Family Controls authorization and app selection will be connected in the iOS security phase.")
-            )
-            .navigationTitle("Protection")
+            ProtectionPickerView(manager: manager)
+                .navigationTitle("Protection")
         }
     }
 }
