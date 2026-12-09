@@ -175,7 +175,7 @@ class ProtectionService : Service() {
                 securityPrefs.edit().putInt("failed_attempts", 0).putLong("blocked_until", 0L).commit()
             }
             ACTION_BIOMETRIC_UNLOCK -> {
-                val target = intent.getStringExtra(EXTRA_TARGET_PACKAGE)
+                val target = intent?.getStringExtra(EXTRA_TARGET_PACKAGE)
                 val protected = getSharedPreferences(PREFS, MODE_PRIVATE)
                     .getStringSet(PROTECTED_APPS, emptySet()).orEmpty()
                 if (!target.isNullOrBlank() && target == lockedPackage && target in protected && lockView != null) {
