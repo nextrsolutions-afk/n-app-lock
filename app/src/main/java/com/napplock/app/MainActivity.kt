@@ -19,7 +19,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Settings as SettingsIcon
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.*
@@ -175,7 +175,7 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                     DropdownMenuItem(
                         text = { Text("Settings") },
-                        leadingIcon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
+                        leadingIcon = { Icon(Icons.Rounded.SettingsIcon, contentDescription = null) },
                         onClick = { menuExpanded = false; onOpenSettings() }
                     )
                 }
