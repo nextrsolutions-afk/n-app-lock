@@ -226,6 +226,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     val context = LocalContext.current
     var granted by remember { mutableStateOf(UsageAccess.isGranted(context)) }
     var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
+    var notificationsGranted by remember { mutableStateOf(Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) }
     var hasPin by remember { mutableStateOf(PinCredentialStore(AndroidKeystoreVault(context)).hasCredential()) }
     var showPinDialog by remember { mutableStateOf(false) }
     var currentPin by remember { mutableStateOf("") }
@@ -249,6 +250,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     fun refreshHealth() {
         granted = UsageAccess.isGranted(context)
         overlayGranted = Settings.canDrawOverlays(context)
+        notificationsGranted = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         hasPin = PinCredentialStore(AndroidKeystoreVault(context)).hasCredential()
         selectedCount = context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0
         val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
@@ -257,6 +259,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         granted = UsageAccess.isGranted(context)
         overlayGranted = Settings.canDrawOverlays(context)
+        notificationsGranted = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         hasPin = PinCredentialStore(AndroidKeystoreVault(context)).hasCredential()
         selectedCount = context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0
         val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
@@ -277,6 +280,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                 HealthLine("Secure PIN", if (hasPin) "Configured" else "Not configured", hasPin)
                 HealthLine("Usage Access", if (granted) "Granted" else "Required", granted)
                 HealthLine("Overlay permission", if (overlayGranted) "Granted" else "Required", overlayGranted)
+                HealthLine("Protection notification", if (notificationsGranted) "Enabled" else "Permission required", notificationsGranted)
                 HealthLine("Protection service", if (serviceRunning) "Running" else "Not running", serviceRunning)
                 Text("Local diagnostics only. Battery controls and manufacturer restrictions can still interrupt monitoring.", color = Muted, fontSize = 11.sp)
             }
