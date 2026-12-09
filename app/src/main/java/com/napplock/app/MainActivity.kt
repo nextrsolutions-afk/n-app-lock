@@ -1,5 +1,6 @@
 package com.napplock.app
 
+import android.app.ActivityManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -225,7 +226,8 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     var savingPin by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var selectedCount by remember { mutableIntStateOf(context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+    var serviceRunning by remember { mutableStateOf(false) }
+    fun refreshHealth() {\n        granted = UsageAccess.isGranted(context)\n        overlayGranted = Settings.canDrawOverlays(context)\n        hasPin = PinCredentialStore(AndroidKeystoreVault(context)).hasCredential()\n        selectedCount = context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0\n        val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager\n        serviceRunning = activityManager.getRunningServices(100).orEmpty().any { it.service.className == ProtectionService::class.java.name }\n    }\n    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         granted = UsageAccess.isGranted(context)
         overlayGranted = Settings.canDrawOverlays(context)
         hasPin = PinCredentialStore(AndroidKeystoreVault(context)).hasCredential()
