@@ -33,8 +33,11 @@ import java.util.concurrent.Executors
  */
 class ProtectionService : Service() {
     private val handler = Handler(Looper.getMainLooper())
-    private val worker = Executors.newSingleThreadExecutor()
+    private val pinWorker = Executors.newSingleThreadExecutor()
+    private val probeWorker = Executors.newSingleThreadExecutor()
     private lateinit var probe: ForegroundAppProbe
+    @Volatile private var serviceDestroyed = false
+    private var probeInFlight = false
     private lateinit var windowManager: WindowManager
     private var lockView: LinearLayout? = null
     private var lockedPackage: String? = null
@@ -46,32 +49,56 @@ class ProtectionService : Service() {
 
     private val poll = object : Runnable {
         override fun run() {
+            if (serviceDestroyed) return
             if (!UsageAccess.isGranted(this@ProtectionService) || !Settings.canDrawOverlays(this@ProtectionService)) {
                 removeLock()
                 stopSelf()
                 return
             }
-            val current = runCatching { probe.latestResumedPackage() }.getOrNull()
-            if (current == null) {
-                // Leaving an app (or turning the screen off) ends its temporary unlock.
-                unlockedPackage = null
-                lastProbePackage = null
-            } else if (current != lastProbePackage) {
-                if (unlockedPackage != current) unlockedPackage = null
-                lastProbePackage = current
+            // UsageEvents queries can be expensive (especially the initial lookback).
+            // Never execute them on the main thread, and do not queue overlapping probes.
+            if (probeInFlight) {
+                handler.postDelayed(this, POLL_MS)
+                return
             }
-            val protected = getSharedPreferences(PREFS, MODE_PRIVATE)
-                .getStringSet(PROTECTED_APPS, emptySet()).orEmpty()
-            if (current != null && current in protected && current != packageName && current != unlockedPackage) {
-                if (lockedPackage != current) {
-                    removeLock()
-                    lockedPackage = current
+            probeInFlight = true
+            try {
+                probeWorker.execute {
+                    val result = runCatching { probe.latestResumedPackage() }
+                    handler.post {
+                        probeInFlight = false
+                        if (serviceDestroyed) return@post
+                        val current = result.getOrNull()
+                        if (result.isFailure) {
+                            // Keep the last known state on transient query errors; retry next cycle.
+                            handler.postDelayed(this, POLL_MS)
+                            return@post
+                        }
+                        if (current == null) {
+                            // Leaving an app (or turning the screen off) ends its temporary unlock.
+                            unlockedPackage = null
+                            lastProbePackage = null
+                        } else if (current != lastProbePackage) {
+                            if (unlockedPackage != current) unlockedPackage = null
+                            lastProbePackage = current
+                        }
+                        val protected = getSharedPreferences(PREFS, MODE_PRIVATE)
+                            .getStringSet(PROTECTED_APPS, emptySet()).orEmpty()
+                        if (current != null && current in protected && current != packageName && current != unlockedPackage) {
+                            if (lockedPackage != current) {
+                                removeLock()
+                                lockedPackage = current
+                            }
+                            if (lockView == null) showLock(current)
+                        } else if (current != lockedPackage) {
+                            removeLock()
+                        }
+                        handler.postDelayed(this, POLL_MS)
+                    }
                 }
-                if (lockView == null) showLock(current)
-            } else if (current != lockedPackage) {
-                removeLock()
+            } catch (_: java.util.concurrent.RejectedExecutionException) {
+                probeInFlight = false
             }
-            handler.postDelayed(this, POLL_MS)
         }
     }
 
@@ -88,9 +115,11 @@ class ProtectionService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
     override fun onDestroy() {
+        serviceDestroyed = true
         handler.removeCallbacks(poll)
         removeLock()
-        worker.shutdownNow()
+        probeWorker.shutdownNow()
+        pinWorker.shutdownNow()
         super.onDestroy()
     }
 
@@ -145,7 +174,7 @@ class ProtectionService : Service() {
                 }
                 val entered = pin.text?.toString().orEmpty()
                 isEnabled = false
-                worker.execute {
+                pinWorker.execute {
                     val valid = runCatching {
                         PinCredentialStore(AndroidKeystoreVault(this@ProtectionService)).verify(entered)
                     }.getOrDefault(false)
