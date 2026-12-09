@@ -15,8 +15,6 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
-import android.view.inputmethod.InputMethodManager
-import android.content.Context.INPUT_METHOD_SERVICE
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -161,8 +159,13 @@ class ProtectionService : Service() {
                             if (failedAttempts >= 5) {
                                 blockedUntil = System.currentTimeMillis() + 30_000L
                                 failedAttempts = 0
+                                securityPrefs.edit()
+                                    .putInt("failed_attempts", 0)
+                                    .putLong("blocked_until", blockedUntil)
+                                    .commit()
                                 error.text = "Too many attempts. Locked for 30 seconds."
                             } else {
+                                securityPrefs.edit().putInt("failed_attempts", failedAttempts).commit()
                                 error.text = "Incorrect PIN. Attempts left: ${5 - failedAttempts}"
                             }
                         }
