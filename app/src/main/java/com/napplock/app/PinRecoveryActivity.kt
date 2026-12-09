@@ -1,7 +1,6 @@
 package com.napplock.app
 
 import android.app.AlertDialog
-import android.content.Context
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
@@ -16,6 +15,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import com.napplock.app.security.AndroidKeystoreVault
 import com.napplock.app.security.PinCredentialStore
+import com.napplock.app.protection.ProtectionService
 import java.util.concurrent.Executor
 
 /**
@@ -135,11 +135,7 @@ class PinRecoveryActivity : FragmentActivity() {
                 }
                 val result = runCatching {
                     PinCredentialStore(AndroidKeystoreVault(this)).create(candidate)
-                    getSharedPreferences("n_app_lock_attempts", Context.MODE_PRIVATE)
-                        .edit()
-                        .putInt("failed_attempts", 0)
-                        .putLong("blocked_until", 0L)
-                        .commit()
+                    ProtectionService.resetAttempts(this)
                 }
                 result.onSuccess {
                     Toast.makeText(this, "Your N APP LOCK PIN has been reset.", Toast.LENGTH_LONG).show()
