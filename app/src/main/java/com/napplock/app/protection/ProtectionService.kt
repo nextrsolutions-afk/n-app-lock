@@ -168,10 +168,26 @@ class ProtectionService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_RESET_ATTEMPTS) {
-            failedAttempts = 0
-            blockedUntil = 0L
-            securityPrefs.edit().putInt("failed_attempts", 0).putLong("blocked_until", 0L).commit()
+        when (intent?.action) {
+            ACTION_RESET_ATTEMPTS -> {
+                failedAttempts = 0
+                blockedUntil = 0L
+                securityPrefs.edit().putInt("failed_attempts", 0).putLong("blocked_until", 0L).commit()
+            }
+            ACTION_BIOMETRIC_UNLOCK -> {
+                val target = intent.getStringExtra(EXTRA_TARGET_PACKAGE)
+                val protected = getSharedPreferences(PREFS, MODE_PRIVATE)
+                    .getStringSet(PROTECTED_APPS, emptySet()).orEmpty()
+                if (!target.isNullOrBlank() && target == lockedPackage && target in protected && lockView != null) {
+                    SecurityHistory.record(this, "Biometric accepted", target)
+                    unlockedPackage = target
+                    val timeoutSeconds = getSharedPreferences(PREFS, MODE_PRIVATE)
+                        .getInt("unlock_timeout_seconds", 0).coerceIn(0, 3600)
+                    unlockedUntil = if (timeoutSeconds == 0) 0L else
+                        System.currentTimeMillis() + timeoutSeconds * 1_000L
+                    removeLock()
+                }
+            }
         }
         return START_STICKY
     }
@@ -288,6 +304,19 @@ class ProtectionService : Service() {
                 }
             }
         }
+        val biometricEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getBoolean("biometric_unlock_enabled", false)
+        val biometric = Button(this).apply {
+            text = "Use fingerprint / biometrics"
+            visibility = if (biometricEnabled) android.view.View.VISIBLE else android.view.View.GONE
+            setOnClickListener {
+                val authIntent = Intent(this@ProtectionService, com.napplock.app.BiometricUnlockActivity::class.java)
+                    .putExtra(EXTRA_TARGET_PACKAGE, target)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                runCatching { startActivity(authIntent) }
+                    .onFailure { error.text = "Could not open biometric authentication. Use your PIN." }
+            }
+        }
         val recoveryHint = TextView(this).apply {
             text = "Forgot your PIN? Open N APP LOCK from your launcher, then choose Settings > Forgot PIN."
             textSize = 12f
@@ -304,6 +333,7 @@ class ProtectionService : Service() {
             addView(pin, matchParams())
             addView(error, matchParams())
             addView(unlock, matchParams())
+            addView(biometric, matchParams())
             addView(recoveryHint, matchParams())
         }
         lockView = panel
@@ -339,6 +369,8 @@ class ProtectionService : Service() {
         private const val PROTECTED_APPS = "protected_packages"
         private const val NOTIFICATION_ID = 7101
         private const val ACTION_RESET_ATTEMPTS = "com.napplock.app.action.RESET_PIN_ATTEMPTS"
+        const val ACTION_BIOMETRIC_UNLOCK = "com.napplock.app.action.BIOMETRIC_UNLOCK"
+        const val EXTRA_TARGET_PACKAGE = "target_package"
         private const val POLL_MS = 400L
 
         fun start(context: Context) {
