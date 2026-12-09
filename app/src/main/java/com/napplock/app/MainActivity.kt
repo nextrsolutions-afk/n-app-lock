@@ -160,6 +160,7 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
         mutableStateOf(context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.toSet() ?: emptySet())
     }
     var selectedList by remember { mutableIntStateOf(0) }
+    var appTypeFilter by remember { mutableStateOf("All") }
     var menuExpanded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         apps = withContext(Dispatchers.IO) {
@@ -169,7 +170,12 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
     }
     val visibleApps = apps.filter { app ->
         app.label.contains(search, ignoreCase = true) &&
-            (if (selectedList == 0) app.packageName in selected else app.packageName !in selected)
+            (if (selectedList == 0) app.packageName in selected else app.packageName !in selected) &&
+            when (appTypeFilter) {
+                "System" -> app.isSystemApp
+                "User" -> !app.isSystemApp
+                else -> true
+            }
     }
     Column(modifier.fillMaxSize().background(Ink).padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -195,6 +201,15 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
             Tab(selected = selectedList == 1, onClick = { selectedList = 1 }, text = { Text("Unlocked Apps (${(apps.size - selected.size).coerceAtLeast(0)})") })
         }
         OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search apps") })
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("All", "User", "System").forEach { filter ->
+                FilterChip(
+                    selected = appTypeFilter == filter,
+                    onClick = { appTypeFilter = filter },
+                    label = { Text(filter) }
+                )
+            }
+        }
         when {
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             visibleApps.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
