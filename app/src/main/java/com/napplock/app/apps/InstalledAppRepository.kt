@@ -2,6 +2,7 @@ package com.napplock.app.apps
 
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ApplicationInfo
 import android.graphics.drawable.Drawable
 import android.os.Build
 
@@ -34,7 +35,7 @@ class InstalledAppRepository(private val packageManager: PackageManager) {
             val appInfo = activityInfo.applicationInfo
             val packageName = appInfo.packageName
             if (packageName == excludedPackage) return@mapNotNull null
-            val systemFlags = PackageManager.FLAG_SYSTEM or PackageManager.FLAG_UPDATED_SYSTEM_APP
+            val systemFlags = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
             InstalledApp(
                 packageName = packageName,
                 label = resolveInfo.loadLabel(packageManager).toString(),
