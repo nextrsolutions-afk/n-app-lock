@@ -44,6 +44,7 @@ class ProtectionService : Service() {
     private var lockView: LinearLayout? = null
     private var lockedPackage: String? = null
     private var unlockedPackage: String? = null
+    private var unlockedUntil = 0L
     private var lastProbePackage: String? = null
     private val securityPrefs by lazy { getSharedPreferences("n_app_lock_attempts", MODE_PRIVATE) }
     private var failedAttempts = 0
@@ -56,6 +57,7 @@ class ProtectionService : Service() {
                 Intent.ACTION_SCREEN_OFF -> {
                     // Never carry a temporary app unlock across a screen-off event.
                     unlockedPackage = null
+                    unlockedUntil = 0L
                     lastProbePackage = null
                     probe.resetForegroundState()
                     removeLock()
@@ -101,10 +103,18 @@ class ProtectionService : Service() {
                         if (current == null) {
                             // Leaving an app (or turning the screen off) ends its temporary unlock.
                             unlockedPackage = null
+                            unlockedUntil = 0L
                             lastProbePackage = null
                         } else if (current != lastProbePackage) {
-                            if (unlockedPackage != current) unlockedPackage = null
+                            if (unlockedPackage != current) {
+                                unlockedPackage = null
+                                unlockedUntil = 0L
+                            }
                             lastProbePackage = current
+                        }
+                        if (unlockedPackage == current && unlockedUntil > 0L && System.currentTimeMillis() >= unlockedUntil) {
+                            unlockedPackage = null
+                            unlockedUntil = 0L
                         }
                         val protected = getSharedPreferences(PREFS, MODE_PRIVATE)
                             .getStringSet(PROTECTED_APPS, emptySet()).orEmpty()
@@ -238,6 +248,10 @@ class ProtectionService : Service() {
                             blockedUntil = 0L
                             securityPrefs.edit().putInt("failed_attempts", 0).putLong("blocked_until", 0L).commit()
                             unlockedPackage = target
+                            val timeoutSeconds = getSharedPreferences(PREFS, MODE_PRIVATE)
+                                .getInt("unlock_timeout_seconds", 0).coerceIn(0, 3600)
+                            unlockedUntil = if (timeoutSeconds == 0) 0L else
+                                System.currentTimeMillis() + timeoutSeconds * 1_000L
                             removeLock()
                         } else {
                             failedAttempts = (failedAttempts + 1).coerceAtMost(100)
