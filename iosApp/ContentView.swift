@@ -100,7 +100,7 @@ private struct MyAppsView: View {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Menu {
                         NavigationLink {
-                            SettingsView()
+                            SettingsView(manager: manager)
                         } label: {
                             Label("Settings", systemImage: "gear")
                         }
@@ -115,11 +115,21 @@ private struct MyAppsView: View {
 }
 
 private struct SettingsView: View {
+    @ObservedObject var manager: FamilyControlsManager
+
     var body: some View {
         List {
-            Section("Security") {
-                Label("Authentication", systemImage: "faceid")
-                Label("Privacy controls", systemImage: "hand.raised")
+            Section("Protection health") {
+                LabeledContent("Screen Time authorization", value: manager.isAuthorized ? "Granted" : "Not granted")
+                LabeledContent("Apps selected", value: "\(manager.selection.applicationTokens.count)")
+                Text("iOS app restrictions depend on Apple's Screen Time authorization and approved capabilities. This status check does not request additional access.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Section("Advanced Security") {
+                Text("Optional security features will appear here when their platform implementation and opt-in permission flow are ready.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
             Section("About") {
                 Text("N APP LOCK")
