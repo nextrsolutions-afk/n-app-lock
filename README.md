@@ -1,14 +1,17 @@
 # N APP LOCK
 
-A privacy-first Android app locker built as a standalone application.
+A privacy-first, standalone app-protection product for Android and iPhone (iOS). The two clients share platform-neutral security rules while using native operating-system protection APIs.
 
 ## Project identity
 
 - **Application name:** N APP LOCK
 - **Android application ID:** `com.napplock.app`
-- **Primary language:** Kotlin
-- **UI:** Jetpack Compose and Material 3
-- **Minimum supported Android version:** Android 10 (API 29), subject to device/API verification during implementation
+- **Android application ID:** `com.napplock.app`
+- **Shared core:** Kotlin Multiplatform
+- **Android UI:** Kotlin + Jetpack Compose / Material 3
+- **iOS UI:** SwiftUI
+- **Android baseline:** Android 10 (API 29), subject to device/API verification
+- **iOS baseline:** iOS 16 for the initial Screen Time API implementation, subject to verification
 - **Data policy:** Authentication secrets and protected-app preferences stay on-device. No account or cloud service is required.
 
 ## Product goals
@@ -23,6 +26,13 @@ N APP LOCK will provide a polished app-locking experience with:
 - A security activity view with minimal, local-only event history.
 - Light and dark themes with accessible, responsive layouts.
 
+## Platform architecture
+
+- Shared domain models and validation live in `shared/`.
+- Android-specific security adapters live in the Android application.
+- iOS-specific security adapters use SwiftUI, Keychain, FamilyControls, and ManagedSettings.
+- Shared code must not contain platform identifiers that reveal private app names; iOS Family Controls tokens remain opaque.
+
 ## Android platform constraints
 
 A regular third-party Android app cannot guarantee that every app launch is intercepted on every device. App-launch detection and the lock gate depend on Android version, granted special access, background-start rules, and manufacturer battery-management behavior. The implementation must explain these limitations and never claim system-level enforcement.
@@ -30,6 +40,10 @@ A regular third-party Android app cannot guarantee that every app launch is inte
 Accessibility access, overlay access, usage access, and device-administrator features will only be requested when a feature genuinely needs them. Each permission must have an in-app explanation and a clear route to Android Settings. Device-owner capabilities will not be claimed unless the device is actually provisioned as device owner.
 
 Biometric data is handled only by Android's biometric APIs; N APP LOCK must never read or store fingerprint/face templates.
+
+## iOS platform constraints
+
+A normal iOS app cannot intercept every app launch like an unrestricted system-level app locker. N APP LOCK uses Apple's Screen Time frameworks for user-authorized shields and restrictions. Family Controls distribution entitlement approval is required before App Store distribution; development capability and distribution approval must be tracked separately. The app must explain the exact iOS behavior and never promise universal app blocking.
 
 ## Engineering principles
 
@@ -42,12 +56,12 @@ Biometric data is handled only by Android's biometric APIs; N APP LOCK must neve
 
 ## Planned milestones
 
-1. **Foundation:** Gradle project, app shell, theme, navigation, and CI build.
-2. **Authentication:** PIN setup/verification, biometric prompt, secure storage, and recovery flow.
-3. **App manager:** installed launchable app discovery, search, and protected-app persistence.
-4. **Protection engine:** permission-aware foreground detection and lock gate, with documented OEM limitations.
-5. **Privacy and polish:** re-lock settings, privacy dashboard, security activity, accessibility, and UI refinement.
-6. **Verification and delivery:** automated checks, debug APK, installation guidance, and known-limitations report.
+1. **Foundation:** Android app shell, Kotlin Multiplatform shared core, iOS SwiftUI shell, and CI.
+2. **Authentication:** Android Keystore + salted PIN verifier, Android BiometricPrompt, iOS Keychain + Face ID / device authentication, and recovery.
+3. **App selection:** Android launchable-app discovery and iOS FamilyActivityPicker.
+4. **Protection engines:** Android permission-aware detection and iOS FamilyControls / ManagedSettings / DeviceActivity.
+5. **Privacy and polish:** re-lock settings, privacy dashboard, local security activity, accessibility, and UI refinement.
+6. **Verification and delivery:** Android APK, iOS build, platform test reports, installation guidance, and known-limitations report.
 
 ## Status
 
