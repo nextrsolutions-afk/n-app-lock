@@ -6,8 +6,7 @@ import android.os.Build
 
 data class InstalledApp(
     val packageName: String,
-    val label: String,
-    val icon: android.graphics.drawable.Drawable
+    val label: String
 )
 
 /** Lists launchable apps visible under Android package-visibility rules. */
@@ -31,8 +30,7 @@ class InstalledAppRepository(private val packageManager: PackageManager) {
             if (packageName == excludedPackage) return@mapNotNull null
             InstalledApp(
                 packageName = packageName,
-                label = resolveInfo.loadLabel(packageManager).toString(),
-                icon = resolveInfo.loadIcon(packageManager)
+                label = resolveInfo.loadLabel(packageManager).toString()
             )
         }
             .distinctBy(InstalledApp::packageName)
