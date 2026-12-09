@@ -1,0 +1,28 @@
+# Gradle
+.gradle/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+local.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+
+# iOS / Xcode
+DerivedData/
+iosApp/build/
+*.xcuserstate
+*.xcuserdatad/
+*.xccheckout
+*.moved-aside
+*.hmap
+*.ipa
+*.app/
+
+# macOS
+.DS_Store
+
+# Signing material and local secrets
+*.jks
+*.keystore
+secrets.properties
