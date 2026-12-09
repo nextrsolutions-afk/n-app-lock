@@ -70,3 +70,15 @@ interface SecureVault {
     fun read(key: String): ByteArray?
     fun delete(key: String)
 }
+
+
+/** Pure timing policy for temporary app unlocks; zero means unlock until app exit. */
+object UnlockWindowPolicy {
+    fun expiresAt(nowMillis: Long, delaySeconds: Int): Long? {
+        require(delaySeconds in 0..300) { "Unlock delay must be between 0 and 300 seconds." }
+        return if (delaySeconds == 0) null else nowMillis + delaySeconds * 1_000L
+    }
+
+    fun isExpired(expiresAtMillis: Long?, nowMillis: Long): Boolean =
+        expiresAtMillis != null && nowMillis >= expiresAtMillis
+}
