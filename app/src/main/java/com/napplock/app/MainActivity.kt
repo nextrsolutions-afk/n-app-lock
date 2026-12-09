@@ -51,9 +51,13 @@ import com.napplock.app.apps.UsageAccess
 import com.napplock.app.protection.ProtectionService
 import com.napplock.app.security.AndroidKeystoreVault
 import com.napplock.app.security.PinCredentialStore
+import com.napplock.app.security.SecurityHistory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private val Ink = Color(0xFF0B1020)
 private val Panel = Color(0xFF151D31)
@@ -263,6 +267,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     var confirmPin by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
     var savingPin by remember { mutableStateOf(false) }
+    var historyEntries by remember { mutableStateOf(SecurityHistory.recent(context, 8)) }
     val settingsPrefs = remember { context.getSharedPreferences(PREFS, 0) }
     var unlockTimeout by remember { mutableIntStateOf(settingsPrefs.getInt("unlock_timeout_seconds", 0)) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -284,6 +289,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         notificationsGranted = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         hasPin = PinCredentialStore(AndroidKeystoreVault(context)).hasCredential()
         selectedCount = context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0
+        historyEntries = SecurityHistory.recent(context, 8)
         val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
         serviceRunning = activityManager.getRunningServices(100).orEmpty().any { it.service.className == ProtectionService::class.java.name }
     }
@@ -293,6 +299,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         notificationsGranted = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         hasPin = PinCredentialStore(AndroidKeystoreVault(context)).hasCredential()
         selectedCount = context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0
+        historyEntries = SecurityHistory.recent(context, 8)
         val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
         serviceRunning = activityManager.getRunningServices(100).orEmpty().any { it.service.className == ProtectionService::class.java.name }
     }
@@ -314,6 +321,33 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                 HealthLine("Protection notification", if (notificationsGranted) "Enabled" else "Permission required", notificationsGranted)
                 HealthLine("Protection service", if (serviceRunning) "Running" else "Not running", serviceRunning)
                 Text("Local diagnostics only. Battery controls and manufacturer restrictions can still interrupt monitoring.", color = Muted, fontSize = 11.sp)
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Recent security activity", color = Color.White, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = {
+                        SecurityHistory.clear(context)
+                        historyEntries = emptyList()
+                    }) { Text("Clear") }
+                }
+                if (historyEntries.isEmpty()) {
+                    Text("No security events recorded yet.", color = Muted, fontSize = 12.sp)
+                } else {
+                    historyEntries.forEach { entry ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(entry.event, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text(
+                                SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date(entry.timestamp)) +
+                                    if (entry.packageName.isNotBlank()) " · ${entry.packageName}" else "",
+                                color = Muted,
+                                fontSize = 10.sp
+                            )
+                        }
+                    }
+                }
+                Text("Stored only on this device. PIN values are never recorded.", color = Muted, fontSize = 10.sp)
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
