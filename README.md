@@ -49,6 +49,7 @@ iOS does not allow an ordinary third-party app to intercept arbitrary app launch
 - Android PIN verification uses Keystore-backed cryptography.
 - iOS app-selection tokens are kept local.
 - iOS protection can be explicitly enabled or disabled after Family Controls authorization.
+- iOS stores a local, capped security activity history for authorization, protection toggles, and selection changes.
 - Security history stores event type, timestamp, and package identifier only; no PIN input or screen contents are logged.
 - Optional/high-risk capabilities remain disabled unless separately implemented and explicitly opted into.
 - No hidden camera capture, cloud upload, or silent monitoring is part of the current build.
@@ -67,7 +68,7 @@ A successful Android workflow produces a debug APK artifact. A CI simulator buil
 1. Validate the opt-in biometric flow on physical devices and improve enrollment/availability diagnostics.
 2. Improve Android lifecycle/recovery behavior within modern foreground-service restrictions; do not assume boot auto-start is allowed.
 3. Expand automated tests for lockout persistence, history retention, and protection state transitions (unlock-timeout boundary tests are now included).
-4. Add iOS authentication/recovery and activity/settings flows that are supported by Apple's APIs.
+4. Add iOS authentication/recovery flows only where Apple's APIs support the intended use case (iOS activity and basic protection settings are now implemented).
 5. Add iOS DeviceActivity scheduling only where platform authorization and APIs support the use case.
 6. Verify current code on physical Android and iOS devices and document supported OEM/OS combinations.
 7. Produce signed release builds only after store entitlement, signing, privacy, and policy requirements are satisfied.
