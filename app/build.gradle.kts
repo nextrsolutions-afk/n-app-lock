@@ -6,7 +6,7 @@ android {
     namespace = "com.napplock.app"
     compileSdk {
         version = release(37) {
-            minorApiLevel = 2
+            minorApiLevel = 0
         }
     }
     defaultConfig {
@@ -26,7 +26,7 @@ android {
 }
 dependencies {
     implementation(project(":shared"))
-    val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
+    val composeBom = platform("androidx.compose:compose-bom:2026.10.00")
     implementation(composeBom)
     androidTestImplementation(composeBom)
     implementation("androidx.activity:activity-compose:1.13.0")
