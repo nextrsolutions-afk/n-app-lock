@@ -59,5 +59,9 @@ final class FamilyControlsManager: ObservableObject {
     private func persistSelection() {
         guard let data = try? JSONEncoder().encode(selection) else { return }
         UserDefaults.standard.set(data, forKey: selectionKey)
+        // Keep active shields synchronized when the user edits their selection.
+        if isAuthorized && protectionEnabled {
+            applySelectedShields()
+        }
     }
 }
