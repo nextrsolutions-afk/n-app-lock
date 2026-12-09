@@ -30,4 +30,4 @@ jobs:
       - name: Build shared Kotlin framework
         run: gradle --no-daemon :shared:linkDebugFrameworkIosSimulatorArm64
       - name: Build iOS app for simulator
-        run: xcodebuild -project iosApp/NAppLock.xcodeproj -scheme NAppLock -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -arch arm64 CODE_SIGNING_ALLOWED=NO build
+        run: xcodebuild -project iosApp/NAppLock.xcodeproj -scheme NAppLock -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
