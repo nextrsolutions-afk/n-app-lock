@@ -65,6 +65,6 @@ class ForegroundAppProbe(private val context: Context) {
     }
 
     private companion object {
-        const val INITIAL_LOOKBACK_MS = 24L * 60L * 60L * 1000L
+        const val INITIAL_LOOKBACK_MS = 30L * 1000L
     }
 }
