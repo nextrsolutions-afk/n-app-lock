@@ -12,7 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Image\nimport androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
@@ -36,7 +36,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Color\nimport androidx.compose.ui.graphics.asImageBitmap\nimport androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -205,9 +205,20 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
                     val checked = app.packageName in selected
                     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Image(
+                                bitmap = remember(app.packageName) { app.icon.toBitmap(96, 96).asImageBitmap() },
+                                contentDescription = "${app.label} icon",
+                                modifier = Modifier.size(42.dp)
+                            )
+                            Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(app.label, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                Text(if (checked) "Protected app" else "Not protected", color = Muted, fontSize = 10.sp)
+                                Text(
+                                    (if (checked) "Protected" else "Not protected") +
+                                        if (app.isSystemApp) " · System app" else " · User app",
+                                    color = Muted,
+                                    fontSize = 10.sp
+                                )
                             }
                             Switch(checked = checked, onCheckedChange = { enabled ->
                                 selected = if (enabled) selected + app.packageName else selected - app.packageName
