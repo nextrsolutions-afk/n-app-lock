@@ -240,11 +240,27 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         overlayGranted = Settings.canDrawOverlays(context)
         hasPin = PinCredentialStore(AndroidKeystoreVault(context)).hasCredential()
         selectedCount = context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0
+        val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
+        serviceRunning = activityManager.getRunningServices(100).orEmpty().any { it.service.className == ProtectionService::class.java.name }
     }
     Column(modifier.fillMaxSize().background(Ink).padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
             Text("Settings", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Protection health", color = Color.White, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { refreshHealth() }) { Text("Refresh") }
+                }
+                HealthLine("Protected apps", if (selectedCount > 0) "$selectedCount selected" else "None selected", selectedCount > 0)
+                HealthLine("Secure PIN", if (hasPin) "Configured" else "Not configured", hasPin)
+                HealthLine("Usage Access", if (granted) "Granted" else "Required", granted)
+                HealthLine("Overlay permission", if (overlayGranted) "Granted" else "Required", overlayGranted)
+                HealthLine("Protection service", if (serviceRunning) "Running" else "Not running", serviceRunning)
+                Text("Local diagnostics only. Battery controls and manufacturer restrictions can still interrupt monitoring.", color = Muted, fontSize = 11.sp)
+            }
         }
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -331,6 +347,14 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { showPinDialog = false; pin = ""; confirmPin = "" }) { Text("Cancel") } }
         )
+    }
+}
+
+@Composable
+private fun HealthLine(label: String, value: String, healthy: Boolean) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Muted, fontSize = 13.sp)
+        Text(value, color = if (healthy) Mint else Color(0xFFFFC36B), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
