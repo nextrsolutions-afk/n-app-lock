@@ -113,7 +113,7 @@ class ProtectionService : Service() {
                             }
                             lastProbePackage = current
                         }
-                        if (unlockedPackage == current && unlockedUntil > 0L && System.currentTimeMillis() >= unlockedUntil) {
+                        if (unlockedPackage == current && UnlockTimeoutPolicy.isExpired(unlockedUntil, System.currentTimeMillis())) {
                             unlockedPackage = null
                             unlockedUntil = 0L
                         }
@@ -183,8 +183,7 @@ class ProtectionService : Service() {
                     unlockedPackage = target
                     val timeoutSeconds = getSharedPreferences(PREFS, MODE_PRIVATE)
                         .getInt("unlock_timeout_seconds", 0).coerceIn(0, 3600)
-                    unlockedUntil = if (timeoutSeconds == 0) 0L else
-                        System.currentTimeMillis() + timeoutSeconds * 1_000L
+                    unlockedUntil = UnlockTimeoutPolicy.deadline(System.currentTimeMillis(), timeoutSeconds)
                     removeLock()
                 }
             }
@@ -271,8 +270,7 @@ class ProtectionService : Service() {
                             unlockedPackage = target
                             val timeoutSeconds = getSharedPreferences(PREFS, MODE_PRIVATE)
                                 .getInt("unlock_timeout_seconds", 0).coerceIn(0, 3600)
-                            unlockedUntil = if (timeoutSeconds == 0) 0L else
-                                System.currentTimeMillis() + timeoutSeconds * 1_000L
+                            unlockedUntil = UnlockTimeoutPolicy.deadline(System.currentTimeMillis(), timeoutSeconds)
                             removeLock()
                         } else {
                             SecurityHistory.record(this@ProtectionService, "Incorrect PIN", target)
