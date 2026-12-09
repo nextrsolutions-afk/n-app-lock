@@ -17,11 +17,9 @@ final class FamilyControlsManager: ObservableObject {
     func applySelectedShields() {
         guard isAuthorized else { return }
         settingsStore.shield.applications = selection.applicationTokens.isEmpty
-            ? nil
-            : selection.applicationTokens
+            ? nil : selection.applicationTokens
         settingsStore.shield.webDomains = selection.webDomainTokens.isEmpty
-            ? nil
-            : selection.webDomainTokens
+            ? nil : selection.webDomainTokens
     }
 
     func clearShields() {
