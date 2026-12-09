@@ -22,7 +22,7 @@ struct ProtectionPickerView: View {
                 .buttonStyle(.bordered)
 
             Button("Apply selected shields") { manager.applySelectedShields() }
-                .disabled(!manager.isAuthorized)
+                .disabled(!manager.isAuthorized || !manager.protectionEnabled)
                 .buttonStyle(.bordered)
 
             if let errorMessage {
