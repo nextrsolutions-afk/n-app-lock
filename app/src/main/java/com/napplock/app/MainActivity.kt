@@ -368,7 +368,23 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         }
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("2. Automatic re-lock", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("2. Biometric unlock", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Allow a strong enrolled fingerprint or face biometric to unlock protected apps. Your biometric data stays with Android.", color = Muted, fontSize = 12.sp)
+                val biometricEnabled = settingsPrefs.getBoolean("biometric_unlock_enabled", false)
+                var biometricToggle by remember { mutableStateOf(biometricEnabled) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (biometricToggle) "Enabled" else "Disabled", color = if (biometricToggle) Mint else Muted)
+                    Switch(checked = biometricToggle, onCheckedChange = {
+                        biometricToggle = it
+                        settingsPrefs.edit().putBoolean("biometric_unlock_enabled", it).apply()
+                    })
+                }
+                Text("If biometric authentication is unavailable or cancelled, use your app PIN.", color = Muted, fontSize = 11.sp)
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("3. Automatic re-lock", color = Color.White, fontWeight = FontWeight.Bold)
                 Text("Choose how long an app stays unlocked after the correct PIN. Screen-off always locks again.", color = Muted, fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(0, 15, 30, 60).forEach { seconds ->
@@ -386,7 +402,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         }
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("3. Required permissions", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("4. Required permissions", color = Color.White, fontWeight = FontWeight.Bold)
                 Text("Usage access: ${if (granted) "Granted" else "Required"}", color = if (granted) Mint else Muted)
                 Button(onClick = { context.startActivity(UsageAccess.settingsIntent()) }) { Text("Open Usage Access settings") }
                 Text("Display over other apps: ${if (overlayGranted) "Granted" else "Required"}", color = if (overlayGranted) Mint else Muted)
@@ -395,7 +411,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         }
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("4. Start protection", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("5. Start protection", color = Color.White, fontWeight = FontWeight.Bold)
                 Text("$selectedCount apps selected", color = Muted)
                 Text("Protection service: ${if (serviceRunning) "Running" else "Stopped"}", color = if (serviceRunning) Mint else Muted)
                 Button(
