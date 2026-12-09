@@ -9,9 +9,11 @@ final class FamilyControlsManager: ObservableObject {
         didSet { persistSelection() }
     }
     @Published private(set) var isAuthorized = false
+    @Published private(set) var recentActivity: [String] = []
     @Published var protectionEnabled: Bool {
         didSet {
             UserDefaults.standard.set(protectionEnabled, forKey: protectionEnabledKey)
+            recordActivity(protectionEnabled ? "Protection enabled" : "Protection disabled")
             if protectionEnabled { applySelectedShields() } else { clearShields() }
         }
     }
@@ -22,6 +24,7 @@ final class FamilyControlsManager: ObservableObject {
 
     init() {
         protectionEnabled = UserDefaults.standard.object(forKey: protectionEnabledKey) as? Bool ?? false
+        recentActivity = UserDefaults.standard.stringArray(forKey: "n_app_lock.ios_activity.v1") ?? []
         isAuthorized = AuthorizationCenter.shared.authorizationStatus == .approved
         if let data = UserDefaults.standard.data(forKey: selectionKey),
            let saved = try? JSONDecoder().decode(FamilyActivitySelection.self, from: data) {
@@ -39,6 +42,7 @@ final class FamilyControlsManager: ObservableObject {
 
     func refreshAuthorizationStatus() {
         isAuthorized = AuthorizationCenter.shared.authorizationStatus == .approved
+        recordActivity(isAuthorized ? "Screen Time authorization confirmed" : "Screen Time authorization unavailable")
         if isAuthorized && protectionEnabled { applySelectedShields() }
         else { clearShields() }
     }
@@ -56,9 +60,24 @@ final class FamilyControlsManager: ObservableObject {
         settingsStore.shield.webDomains = nil
     }
 
+    func clearActivity() {
+        recentActivity = []
+        UserDefaults.standard.removeObject(forKey: "n_app_lock.ios_activity.v1")
+    }
+
+    private func recordActivity(_ message: String) {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        recentActivity.insert("\(formatter.string(from: Date())) · \(message)", at: 0)
+        if recentActivity.count > 50 { recentActivity = Array(recentActivity.prefix(50)) }
+        UserDefaults.standard.set(recentActivity, forKey: "n_app_lock.ios_activity.v1")
+    }
+
     private func persistSelection() {
         guard let data = try? JSONEncoder().encode(selection) else { return }
         UserDefaults.standard.set(data, forKey: selectionKey)
+        recordActivity("App and website selection updated")
         // Keep active shields synchronized when the user edits their selection.
         if isAuthorized && protectionEnabled {
             applySelectedShields()
