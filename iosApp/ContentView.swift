@@ -77,11 +77,19 @@ private struct MyAppsView: View {
 
                     ProtectionPickerView(manager: manager)
                 } else {
-                    ContentUnavailableView(
-                        "Unlocked Apps",
-                        systemImage: "lock.open",
-                        description: Text("Apple does not provide third-party apps with a complete installed-app inventory. Use Apple's app selection control under Locked Apps to choose which apps N APP LOCK should shield.")
-                    )
+                    VStack(spacing: 12) {
+                        Image(systemName: "lock.open")
+                            .font(.system(size: 30))
+                            .foregroundStyle(.secondary)
+                        Text("Unlocked Apps")
+                            .font(.headline)
+                        Text("Apple does not provide third-party apps with a complete installed-app inventory. Use Apple's app selection control under Locked Apps to choose which apps N APP LOCK should shield.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding()
                 }
 
                 Spacer(minLength: 0)
