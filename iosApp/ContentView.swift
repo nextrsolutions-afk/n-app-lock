@@ -26,7 +26,7 @@ private struct OverviewView: View {
                         .font(.system(size: 14, weight: .bold, design: .rounded))
                         .tracking(2)
                         .foregroundStyle(.mint)
-                    Text("Your privacy,\\nyour rules.")
+                    Text("Your privacy,\nyour rules.")
                         .font(.system(size: 34, weight: .bold, design: .rounded))
                 }
 
