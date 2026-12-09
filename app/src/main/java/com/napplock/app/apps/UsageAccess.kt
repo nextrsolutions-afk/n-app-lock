@@ -26,24 +26,44 @@ object UsageAccess {
  * This is a detection signal, not a guarantee of universal app-launch interception.
  */
 class ForegroundAppProbe(private val context: Context) {
-    fun latestResumedPackage(windowMillis: Long = 15_000L): String? {
-        if (!UsageAccess.isGranted(context)) return null
+    private var lastQueryTime = 0L
+    private var foregroundPackage: String? = null
+
+    @Synchronized
+    fun latestResumedPackage(): String? {
+        if (!UsageAccess.isGranted(context)) {
+            lastQueryTime = 0L
+            foregroundPackage = null
+            return null
+        }
+
         val manager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val end = System.currentTimeMillis()
-        val events = manager.queryEvents((end - windowMillis).coerceAtLeast(0L), end)
+        // Seed state after service start, then consume only new events. A short rolling
+        // window loses the RESUMED event after a few seconds and would drop the lock.
+        val begin = if (lastQueryTime == 0L) {
+            (end - INITIAL_LOOKBACK_MS).coerceAtLeast(0L)
+        } else {
+            lastQueryTime.coerceAtMost(end)
+        }
+        val events = manager.queryEvents(begin, end)
         val event = UsageEvents.Event()
-        var latestPackage: String? = null
-        var latestTimestamp = Long.MIN_VALUE
 
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED &&
-                event.timeStamp >= latestTimestamp
-            ) {
-                latestTimestamp = event.timeStamp
-                latestPackage = event.packageName
+            when (event.eventType) {
+                UsageEvents.Event.ACTIVITY_RESUMED -> foregroundPackage = event.packageName
+                UsageEvents.Event.ACTIVITY_PAUSED,
+                UsageEvents.Event.ACTIVITY_STOPPED -> {
+                    if (foregroundPackage == event.packageName) foregroundPackage = null
+                }
             }
         }
-        return latestPackage
+        lastQueryTime = end
+        return foregroundPackage
+    }
+
+    private companion object {
+        const val INITIAL_LOOKBACK_MS = 24L * 60L * 60L * 1000L
     }
 }
