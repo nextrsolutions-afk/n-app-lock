@@ -24,6 +24,7 @@ import com.napplock.app.apps.ForegroundAppProbe
 import com.napplock.app.apps.UsageAccess
 import com.napplock.app.security.AndroidKeystoreVault
 import com.napplock.app.security.PinCredentialStore
+import com.napplock.app.PinRecoveryActivity
 import java.util.concurrent.Executors
 
 /**
@@ -213,6 +214,16 @@ class ProtectionService : Service() {
                 }
             }
         }
+        val forgotPin = Button(this).apply {
+            text = "Forgot PIN?"
+            setOnClickListener {
+                val recoveryIntent = Intent(this@ProtectionService, PinRecoveryActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                runCatching { startActivity(recoveryIntent) }.onFailure {
+                    Toast.makeText(this@ProtectionService, "Could not open secure recovery.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -223,6 +234,7 @@ class ProtectionService : Service() {
             addView(pin, matchParams())
             addView(error, matchParams())
             addView(unlock, matchParams())
+            addView(forgotPin, matchParams())
         }
         lockView = panel
         val params = WindowManager.LayoutParams(
