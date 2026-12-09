@@ -52,11 +52,12 @@ class ForegroundAppProbe(private val context: Context) {
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
             when (event.eventType) {
+                // A pause/stop is not proof that the user left this app. Android can
+                // emit these transiently while showing system UI, changing activities,
+                // or bringing an overlay into focus. Clearing here makes the lock
+                // disappear on the next 700 ms poll. Keep the last resumed package
+                // until a different activity actually reports RESUMED.
                 UsageEvents.Event.ACTIVITY_RESUMED -> foregroundPackage = event.packageName
-                UsageEvents.Event.ACTIVITY_PAUSED,
-                UsageEvents.Event.ACTIVITY_STOPPED -> {
-                    if (foregroundPackage == event.packageName) foregroundPackage = null
-                }
             }
         }
         lastQueryTime = end
