@@ -64,9 +64,9 @@ A successful Android workflow produces a debug APK artifact. A CI simulator buil
 
 ## Remaining engineering work
 
-1. Add biometric-unlock enrollment/availability diagnostics and validate the opt-in biometric flow on physical devices.
+1. Validate the opt-in biometric flow on physical devices and improve enrollment/availability diagnostics.
 2. Improve Android lifecycle/recovery behavior within modern foreground-service restrictions; do not assume boot auto-start is allowed.
-3. Add robust automated tests for unlock timeout, lockout persistence, history retention, and protection state transitions.
+3. Expand automated tests for lockout persistence, history retention, and protection state transitions (unlock-timeout boundary tests are now included).
 4. Add iOS authentication/recovery and activity/settings flows that are supported by Apple's APIs.
 5. Add iOS DeviceActivity scheduling only where platform authorization and APIs support the use case.
 6. Verify current code on physical Android and iOS devices and document supported OEM/OS combinations.
