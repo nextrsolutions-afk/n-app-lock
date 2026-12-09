@@ -38,6 +38,8 @@ restriction/shield model with entitlement and distribution requirements.
 
 ## Version baseline
 
+The Android application compiles against Android 17 API 37, minor API level 2, while the runtime target remains API 36 until Android 17 behavior changes have been explicitly tested. The minimum supported runtime remains API 29.
+
 The build baseline is aligned with the published Kotlin Multiplatform
 compatibility table: Kotlin 2.5.0, Android Gradle Plugin 9.4.0, Gradle 9.8.1.
 These versions must still pass CI before being treated as a verified build.
