@@ -36,6 +36,7 @@ import com.napplock.app.protection.ProtectionService
 import com.napplock.app.security.AndroidKeystoreVault
 import com.napplock.app.security.PinCredentialStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val Ink = Color(0xFF0B1020)
@@ -186,6 +187,8 @@ private fun SettingsScreen(modifier: Modifier = Modifier) {
     var pin by remember { mutableStateOf("") }
     var confirmPin by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
+    var savingPin by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val selectedCount = context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0
     Column(modifier.fillMaxSize().background(Ink).padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Protection setup", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
@@ -245,12 +248,32 @@ private fun SettingsScreen(modifier: Modifier = Modifier) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    if (pin != confirmPin) message = "PINs do not match."
-                    else runCatching { PinCredentialStore(AndroidKeystoreVault(context)).create(pin) }
-                        .onSuccess { hasPin = true; showPinDialog = false; message = "PIN saved securely." }
-                        .onFailure { message = it.message ?: "PIN could not be saved." }
-                }) { Text("Save PIN") }
+                TextButton(
+                    enabled = !savingPin,
+                    onClick = {
+                        if (pin != confirmPin) {
+                            message = "PINs do not match."
+                        } else {
+                            savingPin = true
+                            val candidate = pin
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    runCatching { PinCredentialStore(AndroidKeystoreVault(context)).create(candidate) }
+                                }
+                                savingPin = false
+                                result.onSuccess {
+                                    hasPin = true
+                                    showPinDialog = false
+                                    pin = ""
+                                    confirmPin = ""
+                                    message = "PIN saved securely."
+                                }.onFailure {
+                                    message = it.message ?: "PIN could not be saved."
+                                }
+                            }
+                        }
+                    }
+                ) { Text(if (savingPin) "Saving…" else "Save PIN") }
             },
             dismissButton = { TextButton(onClick = { showPinDialog = false; pin = ""; confirmPin = "" }) { Text("Cancel") } }
         )

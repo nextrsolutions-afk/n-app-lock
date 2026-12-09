@@ -32,7 +32,7 @@ jobs:
       - name: Build iOS app for simulator
         run: xcodebuild -project iosApp/NAppLock.xcodeproj -scheme NAppLock -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath iosApp/build/DerivedData CODE_SIGNING_ALLOWED=NO build
       - name: Upload iOS simulator app
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: n-app-lock-ios-simulator
           path: iosApp/build/DerivedData/Build/Products/Debug-iphonesimulator/NAppLock.app

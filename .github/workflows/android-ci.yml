@@ -34,7 +34,7 @@ jobs:
       - name: Verify Android app and shared module
         run: ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest :shared:testAndroidHostTest
       - name: Upload debug APK
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: n-app-lock-android-debug
           path: app/build/outputs/apk/debug/*.apk

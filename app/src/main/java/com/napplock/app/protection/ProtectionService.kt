@@ -42,6 +42,7 @@ class ProtectionService : Service() {
     private var lockedPackage: String? = null
     private var unlockedPackage: String? = null
     private var lastProbePackage: String? = null
+    private val securityPrefs by lazy { getSharedPreferences("n_app_lock_attempts", MODE_PRIVATE) }
     private var failedAttempts = 0
     private var blockedUntil = 0L
 
@@ -76,6 +77,8 @@ class ProtectionService : Service() {
         super.onCreate()
         probe = ForegroundAppProbe(this)
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        failedAttempts = securityPrefs.getInt("failed_attempts", 0).coerceIn(0, 4)
+        blockedUntil = securityPrefs.getLong("blocked_until", 0L).coerceAtLeast(0L)
         startForeground(NOTIFICATION_ID, buildNotification())
         handler.post(poll)
     }
@@ -149,6 +152,8 @@ class ProtectionService : Service() {
                         pin.text?.clear()
                         if (valid) {
                             failedAttempts = 0
+                            blockedUntil = 0L
+                            securityPrefs.edit().putInt("failed_attempts", 0).putLong("blocked_until", 0L).commit()
                             unlockedPackage = target
                             removeLock()
                         } else {
