@@ -57,10 +57,7 @@ class ProtectionService : Service() {
             }
             // UsageEvents queries can be expensive (especially the initial lookback).
             // Never execute them on the main thread, and do not queue overlapping probes.
-            if (probeInFlight) {
-                handler.postDelayed(this, POLL_MS)
-                return
-            }
+            if (probeInFlight) return
             probeInFlight = true
             try {
                 probeWorker.execute {
