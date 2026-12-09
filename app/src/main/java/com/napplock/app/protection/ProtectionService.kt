@@ -57,7 +57,11 @@ class ProtectionService : Service() {
             }
             // UsageEvents queries can be expensive (especially the initial lookback).
             // Never execute them on the main thread, and do not queue overlapping probes.
-            if (probeInFlight) return
+            if (probeInFlight) {
+                // Keep the monitor alive if a UsageEvents query takes longer than one interval.
+                handler.postDelayed(this, POLL_MS)
+                return
+            }
             probeInFlight = true
             try {
                 probeWorker.execute {
@@ -271,7 +275,7 @@ class ProtectionService : Service() {
         private const val PROTECTED_APPS = "protected_packages"
         private const val NOTIFICATION_ID = 7101
         private const val ACTION_RESET_ATTEMPTS = "com.napplock.app.action.RESET_PIN_ATTEMPTS"
-        private const val POLL_MS = 700L
+        private const val POLL_MS = 400L
 
         fun start(context: Context) {
             val intent = Intent(context, ProtectionService::class.java)
