@@ -21,6 +21,8 @@ Important boundary: a normal consumer app cannot prevent Android Settings from f
 - Android manifest explicitly disables cleartext network traffic; backup was already disabled and internal activities/services/receiver are non-exported.
 - iOS Keychain writes now update existing items rather than deleting first, reducing the gap in which a credential/state item could be absent.
 - iOS protected-app selection and protection-enabled state are migrated from UserDefaults into Keychain using WhenUnlockedThisDeviceOnly; legacy values are migrated on startup.
+- iOS protection toggles now persist to Keychain before changing published UI state or applying/removing shields; Keychain write errors are returned to the Settings UI instead of being silently ignored.
+- Android release builds now enable R8 minification and resource shrinking with a dedicated conservative ProGuard rules file; Android CI now attempts both debug and minified release assembly.
 
 ## Positive controls observed
 
@@ -44,17 +46,17 @@ Important boundary: a normal consumer app cannot prevent Android Settings from f
 
 ### Medium priority
 6. Hardware-backed assurance: StrongBox is now preferred, but fallback devices may use TEE or software-backed Keystore. Add diagnostics that report hardware security level without exposing secrets; test representative devices.
-7. Release hardening: add a dedicated release build with R8 minification/resource shrinking, no debug symbols/secrets, signing-key isolation, reproducible artifact provenance, and a tested update/rollback process.
+7. Release hardening (partially complete): R8 minification/resource shrinking and a dedicated ProGuard rules file are configured, and CI now includes release assembly. Still required: confirm the minified build passes, keep signing keys isolated, establish artifact provenance, and test update/rollback.
 8. Supply-chain checks: add dependency locking and verification, dependency vulnerability scanning, secret scanning, static analysis, and pin third-party GitHub Actions by immutable commit SHA.
 9. Security tests: add Android instrumentation tests for non-exported components, backup disabled, secure-window flags, lockout persistence, vault corruption/key invalidation, and recovery. Add iOS tests for Keychain migration, write failures, authorization revocation, and shield restoration.
 10. Tampering resilience: assess Play Integrity / root detection / debugger or hooking signals as risk indicators only. They are bypassable and must not be the sole security boundary.
 11. Input leakage: confirm no credentials enter logs, crash reports, analytics, clipboard, autofill, or keyboard learning. Consider secure text entry, clearing input buffers and screenshot checks on every sensitive screen.
-12. Security state integrity: test what happens when Keychain/Keystore writes fail. Never visually claim protection is enabled or a new credential is saved if secure persistence failed.
+12. Security state integrity: iOS protection toggle writes now fail closed and surface errors. Still test iOS selection-write failures and Android KeyStore/vault write failures/key invalidation. Never visually claim protection is enabled or a new credential is saved if secure persistence failed.
 13. Android overlay design: Usage Access polling and overlays are inherently less robust than OS-level app-lock APIs. Validate OEM battery-kill behavior, permission overlays, accessibility interaction and notification visibility.
 
 ## Required verification before release
 
-- Build and unit-test the exact final commit on Android and iOS CI.
+- Build and unit-test the exact final commit on Android and iOS CI, including the minified Android release variant.
 - Run OWASP MASVS/MASTG checklist with evidence for every applicable control; record PASS / FAIL / NOT APPLICABLE rather than assuming compliance.
 - Static analysis: Android Lint, Kotlin analysis, Swift analysis, dependency/SBOM and secret scan.
 - Dynamic testing on physical Android devices: normal, no-StrongBox, StrongBox/TEE if available, biometric absent/enrolled, screen-off, reboot, permission revoked, app force-stop, low-memory/OEM battery policy.
