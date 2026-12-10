@@ -578,7 +578,13 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     }
     if (showPinDialog) {
         AlertDialog(
-            onDismissRequest = { showPinDialog = false; currentPin = ""; pin = ""; confirmPin = ""; currentNodes = emptyList(); newNodes = emptyList(); confirmNodes = emptyList() },
+            onDismissRequest = {
+                if (!savingPin) {
+                    showPinDialog = false
+                    currentPin = ""; pin = ""; confirmPin = ""
+                    currentNodes = emptyList(); newNodes = emptyList(); confirmNodes = emptyList()
+                }
+            },
             title = { Text(if (hasPin) "Change secure credential" else "Create secure credential") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -674,7 +680,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                     }
                 ) { Text(if (savingPin) "Saving…" else "Save credential") }
             },
-            dismissButton = { TextButton(onClick = {
+            dismissButton = { TextButton(enabled = !savingPin, onClick = {
                 showPinDialog = false
                 currentPin = ""; pin = ""; confirmPin = ""
                 currentNodes = emptyList(); newNodes = emptyList(); confirmNodes = emptyList()
