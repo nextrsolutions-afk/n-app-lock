@@ -22,7 +22,7 @@ class AndroidKeystoreVault(context: Context) : SecureVault {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
         val payload = cipher.iv + cipher.doFinal(value)
-        preferences.edit().putString(storageKey(key), Base64.encodeToString(payload, Base64.NO_WRAP)).apply()
+        check(preferences.edit().putString(storageKey(key), Base64.encodeToString(payload, Base64.NO_WRAP)).commit()) { "Secure vault write failed." }
     }
 
     override fun read(key: String): ByteArray? {
@@ -39,7 +39,7 @@ class AndroidKeystoreVault(context: Context) : SecureVault {
 
     override fun delete(key: String) {
         require(key.isNotBlank())
-        preferences.edit().remove(storageKey(key)).apply()
+        check(preferences.edit().remove(storageKey(key)).commit()) { "Secure vault delete failed." }
     }
 
     private fun getOrCreateKey(): SecretKey {
