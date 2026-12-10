@@ -13,6 +13,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
@@ -53,7 +54,8 @@ import com.napplock.app.apps.InstalledAppRepository
 import com.napplock.app.apps.UsageAccess
 import com.napplock.app.protection.ProtectionService
 import com.napplock.app.security.AndroidKeystoreVault
-import com.napplock.app.security.PinCredentialStore
+import com.napplock.app.security.CredentialStore
+import com.napplock.app.security.CredentialType
 import com.napplock.app.security.PinConfirmationThrottle
 import com.napplock.app.security.SecurityHistory
 import kotlinx.coroutines.Dispatchers
@@ -273,7 +275,7 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
             title = { Text("Confirm security change") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Enter your N APP LOCK PIN to change the protected-app list.")
+                    Text("Enter your N APP LOCK credential to change the protected-app list.")
                     OutlinedTextField(
                         value = authPin,
                         onValueChange = { authPin = it.filter(Char::isDigit).take(6) },
@@ -295,7 +297,7 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
                             if (wait > 0L) false to wait
                             else {
                                 val accepted = runCatching {
-                                    PinCredentialStore(AndroidKeystoreVault(context)).verify(candidate)
+                                    CredentialStore(AndroidKeystoreVault(context)).verify(candidate)
                                 }.getOrDefault(false)
                                 if (accepted) PinConfirmationThrottle.recordSuccess(context)
                                 else PinConfirmationThrottle.recordFailure(context)
@@ -343,6 +345,10 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     var stopError by remember { mutableStateOf<String?>(null) }
     var checkingStop by remember { mutableStateOf(false) }
     var currentPin by remember { mutableStateOf("") }
+    var credentialType by remember { mutableStateOf(CredentialType.PIN) }
+    var currentNodes by remember { mutableStateOf<List<String>>(emptyList()) }
+    var newNodes by remember { mutableStateOf<List<String>>(emptyList()) }
+    var confirmNodes by remember { mutableStateOf<List<String>>(emptyList()) }
     var pin by remember { mutableStateOf("") }
     var confirmPin by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
@@ -441,7 +447,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("1. Secure PIN", color = Color.White, fontWeight = FontWeight.Bold)
                 Text(if (hasPin) "A secure PIN is saved on this device." else "Create a 4–6 digit PIN before enabling protection.", color = Muted)
-                Button(onClick = { showPinDialog = true }) { Text(if (hasPin) "Change PIN" else "Create PIN") }
+                Button(onClick = { credentialType = CredentialStore(AndroidKeystoreVault(context)).currentType() ?: CredentialType.PIN; showPinDialog = true }) { Text(if (hasPin) "Change credential" else "Create credential") }
                 if (hasPin) {
                     OutlinedButton(
                         onClick = {
@@ -526,23 +532,47 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                 OutlinedButton(onClick = { stopPin = ""; stopError = null; showStopAuth = true }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Rounded.Stop, null); Spacer(Modifier.width(8.dp)); Text("Stop protection")
                 }
-                Text("Protection uses a foreground monitor, Usage Access and an approved overlay. PIN confirmation protects in-app shutdown and app-list changes. Android system Settings can still force-stop or uninstall ordinary apps; only fully managed Device Owner deployment can apply stronger device-wide restrictions.", color = Muted, fontSize = 12.sp)
+                Text("Protection uses a foreground monitor, Usage Access and an approved overlay. Credential confirmation protects in-app shutdown and app-list changes. Android system Settings can still force-stop or uninstall ordinary apps; only fully managed Device Owner deployment can apply stronger device-wide restrictions.", color = Muted, fontSize = 12.sp)
                 message?.let { Text(it, color = Mint, fontSize = 12.sp) }
             }
         }
     }
     if (showPinDialog) {
         AlertDialog(
-            onDismissRequest = { showPinDialog = false; currentPin = ""; pin = ""; confirmPin = "" },
-            title = { Text(if (hasPin) "Change secure PIN" else "Create secure PIN") },
+            onDismissRequest = { showPinDialog = false; currentPin = ""; pin = ""; confirmPin = ""; currentNodes = emptyList(); newNodes = emptyList(); confirmNodes = emptyList() },
+            title = { Text(if (hasPin) "Change secure credential" else "Create secure credential") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (hasPin) {
-                        OutlinedTextField(value = currentPin, onValueChange = { currentPin = it.filter(Char::isDigit).take(6) }, label = { Text("Current PIN") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                        if (CredentialStore(AndroidKeystoreVault(context)).currentType() == CredentialType.PATTERN) {
+                            PatternEntry("Current pattern", currentNodes) { currentNodes = it; currentPin = it.joinToString("-") }
+                        } else {
+                            OutlinedTextField(value = currentPin, onValueChange = { currentPin = it.take(64) }, label = { Text("Current ${CredentialStore(AndroidKeystoreVault(context)).currentType()?.label ?: "credential"}") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                        }
                     }
-                    OutlinedTextField(value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(6) }, label = { Text("New PIN") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation(), singleLine = true)
-                    OutlinedTextField(value = confirmPin, onValueChange = { confirmPin = it.filter(Char::isDigit).take(6) }, label = { Text("Confirm PIN") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation(), singleLine = true)
-                    Text("Use 4–6 digits. Avoid repeated or sequential numbers.", color = Muted, fontSize = 12.sp)
+                    Text("Choose credential type", color = Muted, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CredentialType.entries.forEach { type ->
+                            FilterChip(selected = credentialType == type, onClick = {
+                                credentialType = type; pin = ""; confirmPin = ""; newNodes = emptyList(); confirmNodes = emptyList()
+                            }, label = { Text(type.label) })
+                        }
+                    }
+                    when (credentialType) {
+                        CredentialType.PIN -> {
+                            OutlinedTextField(value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(6) }, label = { Text("New PIN (4–6 digits)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                            OutlinedTextField(value = confirmPin, onValueChange = { confirmPin = it.filter(Char::isDigit).take(6) }, label = { Text("Confirm PIN") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                        }
+                        CredentialType.PASSWORD -> {
+                            OutlinedTextField(value = pin, onValueChange = { pin = it.take(64) }, label = { Text("New password (8–64 characters)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                            OutlinedTextField(value = confirmPin, onValueChange = { confirmPin = it.take(64) }, label = { Text("Confirm password") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                        }
+                        CredentialType.PATTERN -> {
+                            PatternEntry("Draw new pattern (at least 4 nodes)", newNodes) { newNodes = it; pin = it.joinToString("-") }
+                            PatternEntry("Confirm pattern", confirmNodes) { confirmNodes = it; confirmPin = it.joinToString("-") }
+                        }
+                    }
+                    Text("PIN: 4–6 digits. Pattern: at least 4 different nodes on a 3×3 grid. Password: 8–64 characters with letters and numbers.", color = Muted, fontSize = 12.sp)
                     message?.let { Text(it, color = Color(0xFFFF7777), fontSize = 12.sp) }
                 }
             },
@@ -577,7 +607,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                                             }
                                             PinConfirmationThrottle.recordSuccess(context)
                                         }
-                                        store.create(candidate)
+                                        store.create(credentialType, candidate)
                                     }
                                 }
                                 savingPin = false
@@ -587,7 +617,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                                     currentPin = ""
                                     pin = ""
                                     confirmPin = ""
-                                    message = "PIN saved securely."
+                                    message = "${credentialType.label} saved securely."
                                 }.onFailure {
                                     message = it.message ?: "PIN could not be saved."
                                 }
@@ -605,7 +635,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             title = { Text("Authorize protection shutdown") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Enter your app PIN to stop N APP LOCK protection. This prevents an ordinary in-app tap from disabling all locks.")
+                    Text("Enter your app credential to stop N APP LOCK protection. This prevents an ordinary in-app tap from disabling all locks.")
                     OutlinedTextField(value = stopPin, onValueChange = { stopPin = it.filter(Char::isDigit).take(6) }, label = { Text("App PIN") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation(), singleLine = true)
                     stopError?.let { Text(it, color = Color(0xFFFF7777)) }
                 }
@@ -619,7 +649,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                             val wait = PinConfirmationThrottle.remainingLockoutMillis(context)
                             if (wait > 0L) false to wait
                             else {
-                                val accepted = runCatching { PinCredentialStore(AndroidKeystoreVault(context)).verify(candidate) }.getOrDefault(false)
+                                val accepted = runCatching { CredentialStore(AndroidKeystoreVault(context)).verify(candidate) }.getOrDefault(false)
                                 if (accepted) PinConfirmationThrottle.recordSuccess(context)
                                 else PinConfirmationThrottle.recordFailure(context)
                                 accepted to 0L
@@ -646,6 +676,34 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { showStopAuth = false; stopPin = "" }) { Text("Cancel") } }
         )
+    }
+}
+
+
+@Composable
+private fun PatternEntry(label: String, selected: List<String>, onSelected: (List<String>) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, color = Muted, fontSize = 12.sp)
+        Text(if (selected.isEmpty()) "Tap at least 4 different nodes" else selected.joinToString(" → "), color = Color.White)
+        for (row in 0..2) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                for (column in 0..2) {
+                    val node = (row * 3 + column + 1).toString()
+                    val active = node in selected
+                    Box(
+                        Modifier.size(48.dp).background(if (active) Accent else Panel, CircleShape)
+                            .clickable {
+                                if (active) onSelected(selected.filterNot { it == node })
+                                else if (selected.size < 9) onSelected(selected + node)
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(node, color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        TextButton(onClick = { onSelected(emptyList()) }) { Text("Clear pattern") }
     }
 }
 
