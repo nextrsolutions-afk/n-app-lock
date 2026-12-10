@@ -10,13 +10,7 @@ final class FamilyControlsManager: ObservableObject {
     }
     @Published private(set) var isAuthorized = false
     @Published private(set) var recentActivity: [String] = []
-    @Published var protectionEnabled: Bool {
-        didSet {
-            try? selectionVault.write(Data([protectionEnabled ? 1 : 0]), for: protectionEnabledKey)
-            recordActivity(protectionEnabled ? "Protection enabled" : "Protection disabled")
-            if protectionEnabled { applySelectedShields() } else { clearShields() }
-        }
-    }
+    @Published private(set) var protectionEnabled: Bool
 
     private let settingsStore = ManagedSettingsStore()
     private let selectionVault = KeychainVault()
@@ -54,6 +48,14 @@ final class FamilyControlsManager: ObservableObject {
         if isAuthorized && protectionEnabled {
             applySelectedShields()
         }
+    }
+
+    func setProtectionEnabled(_ enabled: Bool) throws {
+        // Persist first. The UI state and shields change only after Keychain confirms the write.
+        try selectionVault.write(Data([enabled ? 1 : 0]), for: protectionEnabledKey)
+        protectionEnabled = enabled
+        recordActivity(enabled ? "Protection enabled" : "Protection disabled")
+        if enabled { applySelectedShields() } else { clearShields() }
     }
 
     func requestAuthorization() async throws {
