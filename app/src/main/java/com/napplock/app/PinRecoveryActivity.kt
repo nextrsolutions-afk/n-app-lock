@@ -157,14 +157,15 @@ class PinRecoveryActivity : FragmentActivity() {
                     confirmPin.error = "PINs do not match."
                     return@setOnClickListener
                 }
+                val vault = AndroidKeystoreVault(this)
+                val credentialStore = CredentialStore(vault)
+                if (!credentialStore.validate(CredentialType.PIN, candidate)) {
+                    newPin.error = "PIN must be 4–6 ASCII digits and must not be repeated or sequential."
+                    return@setOnClickListener
+                }
                 val result = runCatching {
                     // If the verifier could not be read, the Android device-auth
                     // prompt above authorizes resetting only the credential vault.
-                    val vault = AndroidKeystoreVault(this)
-                    val credentialStore = CredentialStore(vault)
-                    check(credentialStore.validate(CredentialType.PIN, candidate)) {
-                        "PIN must be 4–6 ASCII digits and must not be repeated or sequential."
-                    }
                     if (vaultNeedsReset) {
                         vault.resetCredentialDataAfterSystemAuthentication()
                     }
@@ -183,10 +184,10 @@ class PinRecoveryActivity : FragmentActivity() {
                     dialog.dismiss()
                     finish()
                 }.onFailure {
-                    newPin.error = it.message ?: if (vaultNeedsReset) {
-                        "Credential vault recovery did not finish. Keep this app installed and try secure recovery again."
+                    newPin.error = if (vaultNeedsReset) {
+                        "Secure credential recovery did not complete. Keep this app installed and retry recovery; the previous verifier may no longer be available."
                     } else {
-                        "PIN could not be saved. Your previous credential remains active."
+                        it.message ?: "PIN could not be saved. Your previous credential remains active."
                     }
                 }
             }
