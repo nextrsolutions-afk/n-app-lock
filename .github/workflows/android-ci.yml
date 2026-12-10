@@ -30,7 +30,6 @@ jobs:
           set -euxo pipefail
           sdkmanager --list_installed
           sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
-          yes | sdkmanager --licenses
       - name: Set up Gradle caching
         uses: gradle/actions/setup-gradle@v5
       - name: Verify Android app and shared module
