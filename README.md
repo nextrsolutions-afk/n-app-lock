@@ -61,7 +61,7 @@ iOS does not allow an ordinary third-party app to intercept arbitrary app launch
 
 ## Verification status
 
-CI is the source of truth for build/test status. Check the latest runs here:
+CI is the source of truth for build/test status. As of 2026-12-10, the latest observed Android and iOS workflows both reported failure. GitHub returned no job steps or downloadable logs, so the failure cause is not verified; the current branch must not be described as build- or test-passing. Check the latest runs here:
 
 - [Android CI](https://github.com/nextrsolutions-afk/n-app-lock/actions/workflows/android-ci.yml)
 - [iOS CI](https://github.com/nextrsolutions-afk/n-app-lock/actions/workflows/ios-ci.yml)
