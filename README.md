@@ -25,7 +25,7 @@ A standalone, privacy-first app-protection project for Android and iOS. The Andr
 - Screen-off clears temporary unlock state; screen-on/user-present restarts foreground probing.
 - Best-effort reboot recovery restarts protection after a normal device reboot when protection was explicitly enabled and all required permissions/PIN remain available.
 - Configurable post-unlock grace period: Until exit, 15, 30, or 60 seconds.
-- On-device security activity list for lock events and PIN success/failure, with a Clear action and a 100-event cap.
+- On-device security activity list for lock events and credential success/failure, with a Clear action and a 100-event cap.
 - Permission and protection controls in the Settings overflow, not a third primary tab.
 - Current app credential confirmation is required before changing the protected-app list or stopping protection from inside N APP LOCK.
 - Repeated incorrect credential confirmations for sensitive in-app controls are persistently throttled using the same escalating lockout schedule as the lock screen.
@@ -46,11 +46,11 @@ This is best-effort protection, not a system-level launch interceptor. Usage Acc
 
 ### iOS limitations and remaining work
 
-iOS does not allow an ordinary third-party app to intercept arbitrary app launches or enumerate all installed apps. Protection uses Apple's Screen Time authorization and shield model. The iOS client is a foundation, not a complete feature-parity app: standalone PIN/Face ID unlock, scheduling, and richer recovery/settings flows remain to be implemented. The current iOS activity history is informational; it is not an authentication or tamper-proof audit log. Distribution requires the appropriate Apple Family Controls entitlement and signing configuration. CI simulator builds do not constitute a signed App Store IPA or device-level validation.
+iOS does not allow an ordinary third-party app to intercept arbitrary app launches or enumerate all installed apps. Protection uses Apple's Screen Time authorization and shield model. The iOS client is a foundation, not a complete feature-parity app: standalone PIN/pattern/password/Face ID unlock, scheduling, and richer recovery/settings flows remain to be implemented. The current iOS activity history is informational; it is not an authentication or tamper-proof audit log. Distribution requires the appropriate Apple Family Controls entitlement and signing configuration. CI simulator builds do not constitute a signed App Store IPA or device-level validation.
 
 ## Security and privacy
 
-- No raw PIN or biometric templates are stored.
+- No raw PIN, pattern, password or biometric templates are stored.
 - Android PIN verification uses Keystore-backed cryptography.
 - iOS app-selection tokens are kept local.
 - iOS protection can be explicitly enabled or disabled after Family Controls authorization; changes are persisted to Keychain before the UI/shields change, and persistence errors are surfaced.
