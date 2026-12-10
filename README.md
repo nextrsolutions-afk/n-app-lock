@@ -38,6 +38,7 @@ This is best-effort protection, not a system-level launch interceptor. Usage Acc
 
 - Two primary destinations: Overview and My Apps.
 - FamilyActivityPicker app/site selection, user-requested Family Controls authorization, and ManagedSettings shield application.
+- iOS requires system biometric/device authentication (Touch ID, Face ID, or device passcode fallback) before changing the protected-app selection or disabling protection.
 - Locally persisted FamilyActivitySelection tokens and authorization status display.
 - Settings access from the My Apps overflow.
 
@@ -67,12 +68,11 @@ A successful Android workflow produces a debug APK artifact. A CI simulator buil
 
 ## Remaining engineering work
 
-1. Validate the opt-in biometric flow and reboot recovery on physical devices, including biometric enrollment and permission-revocation cases.
+1. Validate the opt-in Android fingerprint-first flow, reboot recovery, and iOS Touch ID/Face ID + passcode fallback on physical devices.
 2. Expand automated tests for lockout persistence, history retention, and protection state transitions (unlock-timeout boundary tests are included).
-3. Add an app-owned authentication/recovery flow on iOS only where it does not imply interception of every app launch; use Face ID/Touch ID for local app access, not as a system-wide shield bypass.
-4. Add iOS DeviceActivity scheduling only where platform authorization and APIs support the use case.
-5. Verify current code on physical Android and iOS devices and document supported OEM/OS combinations.
-6. Produce signed release builds only after store entitlement, signing, privacy, and policy requirements are satisfied.
+3. Add iOS DeviceActivity scheduling only where platform authorization and APIs support the use case.
+4. Verify current code on physical Android and iOS devices and document supported OEM/OS combinations.
+5. Produce signed release builds only after store entitlement, signing, privacy, and policy requirements are satisfied.
 
 ## Build principles
 
