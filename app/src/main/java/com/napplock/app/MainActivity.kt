@@ -386,7 +386,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         notificationsGranted = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         val credentialStatus = runCatching { CredentialStore(AndroidKeystoreVault(context)).hasCredential() }
         hasPin = credentialStatus.getOrDefault(false)
-        credentialReadError = credentialStatus.exceptionOrNull()?.message
+        credentialReadError = credentialStatus.exceptionOrNull()?.let { it.message ?: "Credential storage could not be read." }
         selectedCount = context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0
         historyEntries = SecurityHistory.recent(context, 8)
         bootRecoveryNeedsAttention = settingsPrefs.getBoolean("boot_recovery_needs_attention", false)
@@ -543,7 +543,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                         overlayGranted = Settings.canDrawOverlays(context)
                         val credentialStatus = runCatching { CredentialStore(AndroidKeystoreVault(context)).hasCredential() }
                         hasPin = credentialStatus.getOrDefault(false)
-                        credentialReadError = credentialStatus.exceptionOrNull()?.message
+                        credentialReadError = credentialStatus.exceptionOrNull()?.let { it.message ?: "Credential storage could not be read." }
                         when {
                             credentialReadError != null -> message = "Saved credential storage is unavailable. Use secure recovery before enabling protection."
                             selectedCount == 0 -> message = "Choose at least one app in My apps first."
