@@ -25,8 +25,8 @@ object PinConfirmationThrottle {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val attempts = (prefs.getInt(ATTEMPTS, 0) + 1).coerceAtMost(100)
             val blockedUntil = PinLockoutPolicy.deadline(nowMillis, attempts)
-            prefs.edit().putInt(ATTEMPTS, attempts).putLong(BLOCKED_UNTIL, blockedUntil).commit()
-            (blockedUntil - nowMillis).coerceAtLeast(0L)
+            val persisted = prefs.edit().putInt(ATTEMPTS, attempts).putLong(BLOCKED_UNTIL, blockedUntil).commit()
+            if (!persisted) -1L else (blockedUntil - nowMillis).coerceAtLeast(0L)
         }
 
     fun recordSuccess(context: Context) {
