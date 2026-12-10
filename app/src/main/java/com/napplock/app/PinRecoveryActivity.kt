@@ -141,7 +141,7 @@ class PinRecoveryActivity : FragmentActivity() {
                     return@setOnClickListener
                 }
                 val result = runCatching {
-                    PinCredentialStore(AndroidKeystoreVault(this)).create(CredentialType.PIN, candidate)
+                    CredentialStore(AndroidKeystoreVault(this)).create(CredentialType.PIN, candidate)
                     ProtectionService.resetAttempts(this)
                 }
                 result.onSuccess {
