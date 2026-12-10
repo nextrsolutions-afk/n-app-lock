@@ -373,7 +373,7 @@ class ProtectionService : Service() {
             }
         }
         val biometric = Button(this).apply {
-            text = "Unlock with fingerprint"
+            text = "Unlock with biometric"
             visibility = if (fingerprintFirst) android.view.View.VISIBLE else android.view.View.GONE
             setOnClickListener {
                 val authIntent = Intent(this@ProtectionService, com.napplock.app.BiometricUnlockActivity::class.java)
