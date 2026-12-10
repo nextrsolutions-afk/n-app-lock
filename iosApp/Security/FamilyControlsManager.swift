@@ -29,8 +29,12 @@ final class FamilyControlsManager: ObservableObject {
             protectionEnabled = value == 1
         } else {
             protectionEnabled = UserDefaults.standard.object(forKey: protectionEnabledKey) as? Bool ?? false
-            try? selectionVault.write(Data([protectionEnabled ? 1 : 0]), for: protectionEnabledKey)
-            UserDefaults.standard.removeObject(forKey: protectionEnabledKey)
+            do {
+                try selectionVault.write(Data([protectionEnabled ? 1 : 0]), for: protectionEnabledKey)
+                UserDefaults.standard.removeObject(forKey: protectionEnabledKey)
+            } catch {
+                // Keep the legacy value until the Keychain migration succeeds.
+            }
         }
         recentActivity = UserDefaults.standard.stringArray(forKey: "n_app_lock.ios_activity.v1") ?? []
         isAuthorized = AuthorizationCenter.shared.authorizationStatus == .approved
@@ -40,8 +44,12 @@ final class FamilyControlsManager: ObservableObject {
         } else if let legacyData = UserDefaults.standard.data(forKey: selectionKey),
                   let saved = try? JSONDecoder().decode(FamilyActivitySelection.self, from: legacyData) {
             selection = saved
-            try? selectionVault.write(legacyData, for: selectionKey)
-            UserDefaults.standard.removeObject(forKey: selectionKey)
+            do {
+                try selectionVault.write(legacyData, for: selectionKey)
+                UserDefaults.standard.removeObject(forKey: selectionKey)
+            } catch {
+                // Keep the legacy selection until the Keychain migration succeeds.
+            }
         }
         if isAuthorized && protectionEnabled {
             applySelectedShields()
