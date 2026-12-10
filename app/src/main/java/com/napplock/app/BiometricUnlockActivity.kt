@@ -37,7 +37,7 @@ class BiometricUnlockActivity : FragmentActivity() {
                     .putExtra(ProtectionService.EXTRA_TARGET_PACKAGE, target)
                 runCatching { startService(unlock) }
                     .onFailure {
-                        Toast.makeText(this@BiometricUnlockActivity, "Protection service is unavailable. Use your app PIN.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this@BiometricUnlockActivity, "Protection service is unavailable. Use your app credential.", Toast.LENGTH_LONG).show()
                     }
                 finish()
             }
@@ -55,7 +55,7 @@ class BiometricUnlockActivity : FragmentActivity() {
 
             override fun onAuthenticationFailed() {
                 super.onAuthenticationFailed()
-                Toast.makeText(this@BiometricUnlockActivity, "Biometric not recognized. Try again or use your PIN.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@BiometricUnlockActivity, "Biometric not recognized. Try again or use your app credential.", Toast.LENGTH_SHORT).show()
             }
         })
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
