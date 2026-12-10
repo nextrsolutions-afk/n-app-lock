@@ -227,8 +227,11 @@ class ProtectionService : Service() {
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         }
+        val biometricEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getBoolean("biometric_unlock_enabled", false)
         val subtitle = TextView(this).apply {
-            text = "Enter your N APP LOCK PIN to continue"
+            text = if (biometricEnabled) "Verify with your fingerprint first, or choose PIN instead."
+                else "Enter your N APP LOCK PIN to continue."
             textSize = 14f
             setTextColor(0xFFB8C2D8.toInt())
             gravity = Gravity.CENTER
@@ -248,6 +251,7 @@ class ProtectionService : Service() {
         }
         val unlock = Button(this).apply {
             text = "Unlock app"
+            visibility = if (biometricEnabled) android.view.View.GONE else android.view.View.VISIBLE
             setOnClickListener {
                 if (PinLockoutPolicy.isBlocked(blockedUntil, System.currentTimeMillis())) {
                     error.text = "Too many attempts. Try again later."
@@ -297,10 +301,8 @@ class ProtectionService : Service() {
                 }
             }
         }
-        val biometricEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
-            .getBoolean("biometric_unlock_enabled", false)
         val biometric = Button(this).apply {
-            text = "Use fingerprint / biometrics"
+            text = "Unlock with fingerprint"
             visibility = if (biometricEnabled) android.view.View.VISIBLE else android.view.View.GONE
             setOnClickListener {
                 val authIntent = Intent(this@ProtectionService, com.napplock.app.BiometricUnlockActivity::class.java)
@@ -308,6 +310,16 @@ class ProtectionService : Service() {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
                 runCatching { startActivity(authIntent) }
                     .onFailure { error.text = "Could not open biometric authentication. Use your PIN." }
+            }
+        }
+        val pinFallback = Button(this).apply {
+            text = "Use app PIN instead"
+            visibility = if (biometricEnabled) android.view.View.VISIBLE else android.view.View.GONE
+            setOnClickListener {
+                pin.visibility = android.view.View.VISIBLE
+                unlock.visibility = android.view.View.VISIBLE
+                visibility = android.view.View.GONE
+                subtitle.text = "Enter your N APP LOCK PIN to continue."
             }
         }
         val recoveryHint = TextView(this).apply {
@@ -323,11 +335,13 @@ class ProtectionService : Service() {
             setBackgroundColor(0xFF0B1020.toInt())
             addView(title, matchParams())
             addView(subtitle, matchParams())
+            addView(biometric, matchParams())
+            addView(pinFallback, matchParams())
             addView(pin, matchParams())
             addView(error, matchParams())
             addView(unlock, matchParams())
-            addView(biometric, matchParams())
             addView(recoveryHint, matchParams())
+            if (biometricEnabled) pin.visibility = android.view.View.GONE
         }
         lockView = panel
         val params = WindowManager.LayoutParams(
