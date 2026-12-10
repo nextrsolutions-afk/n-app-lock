@@ -161,11 +161,15 @@ class PinRecoveryActivity : FragmentActivity() {
                     // If the verifier could not be read, the Android device-auth
                     // prompt above authorizes resetting only the credential vault.
                     val vault = AndroidKeystoreVault(this)
+                    val credentialStore = CredentialStore(vault)
+                    check(credentialStore.validate(CredentialType.PIN, candidate)) {
+                        "PIN must be 4–6 ASCII digits and must not be repeated or sequential."
+                    }
                     if (vaultNeedsReset) {
                         vault.resetCredentialDataAfterSystemAuthentication()
                     }
                     // Persist the new verifier before clearing either lockout counter.
-                    CredentialStore(vault).create(CredentialType.PIN, candidate)
+                    credentialStore.create(CredentialType.PIN, candidate)
                 }
                 result.onSuccess {
                     val controlReset = PinConfirmationThrottle.resetAfterRecovery(this)
@@ -179,7 +183,11 @@ class PinRecoveryActivity : FragmentActivity() {
                     dialog.dismiss()
                     finish()
                 }.onFailure {
-                    newPin.error = it.message ?: "PIN could not be saved. Your previous credential remains active."
+                    newPin.error = it.message ?: if (vaultNeedsReset) {
+                        "Credential vault recovery did not finish. Keep this app installed and try secure recovery again."
+                    } else {
+                        "PIN could not be saved. Your previous credential remains active."
+                    }
                 }
             }
         }
