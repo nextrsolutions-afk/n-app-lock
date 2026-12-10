@@ -319,6 +319,10 @@ class ProtectionService : Service() {
             setFilterTouchesWhenObscured(true)
             visibility = if (fingerprintFirst || credentialUnavailable) android.view.View.GONE else android.view.View.VISIBLE
             setOnClickListener {
+                if (unlockUnavailable) {
+                    error.text = "Secure credential state is unavailable. App remains locked; use secure recovery from N APP LOCK Settings."
+                    return@setOnClickListener
+                }
                 if (PinLockoutPolicy.isBlocked(blockedUntil, System.currentTimeMillis())) {
                     error.text = "Too many attempts. Try again later."
                     return@setOnClickListener
@@ -326,19 +330,29 @@ class ProtectionService : Service() {
                 val entered = if (credentialType == CredentialType.PATTERN) patternSequence.joinToString("-") else credentialInput.text?.toString().orEmpty()
                 isEnabled = false
                 pinWorker.execute {
-                    val valid = runCatching {
+                    val verification = runCatching {
                         CredentialStore(AndroidKeystoreVault(this@ProtectionService)).verify(entered)
-                    }.getOrDefault(false)
+                    }
                     handler.post {
                         isEnabled = true
                         credentialInput.text?.clear()
                         patternSequence.clear()
                         patternInputView.resetPattern()
                         patternText.text = ""
-                        if (valid) {
+                        if (verification.isFailure) {
+                            unlockUnavailable = true
+                            isEnabled = false
+                            error.text = "Secure credential storage could not be read. App remains locked; use secure recovery from N APP LOCK Settings."
+                        } else if (verification.getOrDefault(false)) {
                             failedAttempts = 0
                             blockedUntil = 0L
-                            securityPrefs.edit().putInt("failed_attempts", 0).putLong("blocked_until", 0L).commit()
+                            val resetPersisted = securityPrefs.edit()
+                                .putInt("failed_attempts", 0).putLong("blocked_until", 0L).commit()
+                            if (!resetPersisted) {
+                                // A valid credential may unlock this app now, but the
+                                // old persisted lockout remains authoritative next time.
+                                error.text = "Credential accepted. Previous lockout state could not be cleared and may still apply on the next app launch."
+                            }
                             SecurityHistory.record(this@ProtectionService, "Credential accepted", target)
                             unlockedPackage = target
                             val timeoutSeconds = getSharedPreferences(PREFS, MODE_PRIVATE)
@@ -351,10 +365,16 @@ class ProtectionService : Service() {
                             val lockoutMs = PinLockoutPolicy.durationMillis(failedAttempts)
                             if (lockoutMs > 0L) {
                                 blockedUntil = PinLockoutPolicy.deadline(System.currentTimeMillis(), failedAttempts)
-                                securityPrefs.edit()
+                                val persisted = securityPrefs.edit()
                                     .putInt("failed_attempts", failedAttempts)
                                     .putLong("blocked_until", blockedUntil)
                                     .commit()
+                                if (!persisted) {
+                                    unlockUnavailable = true
+                                    isEnabled = false
+                                    error.text = "Security lockout could not be saved. App remains locked; use secure recovery from N APP LOCK Settings."
+                                    return@post
+                                }
                                 val lockoutMinutes = (lockoutMs / 60_000L).coerceAtLeast(1)
                                 error.text = if (lockoutMs < 60_000L) {
                                     "Too many attempts. Locked for 30 seconds."
@@ -362,8 +382,14 @@ class ProtectionService : Service() {
                                     "Too many attempts. Locked for $lockoutMinutes minutes."
                                 }
                             } else {
-                                securityPrefs.edit().putInt("failed_attempts", failedAttempts).commit()
-                                error.text = "Incorrect credential. ${5 - (failedAttempts % 5)} attempts until temporary lockout."
+                                val persisted = securityPrefs.edit().putInt("failed_attempts", failedAttempts).commit()
+                                if (!persisted) {
+                                    unlockUnavailable = true
+                                    isEnabled = false
+                                    error.text = "Security attempt counter could not be saved. App remains locked; use secure recovery from N APP LOCK Settings."
+                                } else {
+                                    error.text = "Incorrect credential. ${5 - (failedAttempts % 5)} attempts until temporary lockout."
+                                }
                             }
                         }
                     }
@@ -374,6 +400,10 @@ class ProtectionService : Service() {
             text = "Unlock with biometric"
             visibility = if (fingerprintFirst && !credentialUnavailable) android.view.View.VISIBLE else android.view.View.GONE
             setOnClickListener {
+                if (unlockUnavailable) {
+                    error.text = "Secure credential state is unavailable. App remains locked; use secure recovery from N APP LOCK Settings."
+                    return@setOnClickListener
+                }
                 val authIntent = Intent(this@ProtectionService, com.napplock.app.BiometricUnlockActivity::class.java)
                     .putExtra(EXTRA_TARGET_PACKAGE, target)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
