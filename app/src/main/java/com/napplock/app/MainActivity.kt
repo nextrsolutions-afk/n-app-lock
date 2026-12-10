@@ -338,7 +338,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     var granted by remember { mutableStateOf(UsageAccess.isGranted(context)) }
     var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
     var notificationsGranted by remember { mutableStateOf(Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) }
-    var hasPin by remember { mutableStateOf(PinCredentialStore(AndroidKeystoreVault(context)).hasCredential()) }
+    var hasPin by remember { mutableStateOf(CredentialStore(AndroidKeystoreVault(context)).hasCredential()) }
     var showPinDialog by remember { mutableStateOf(false) }
     var showStopAuth by remember { mutableStateOf(false) }
     var stopPin by remember { mutableStateOf("") }
@@ -376,7 +376,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         granted = UsageAccess.isGranted(context)
         overlayGranted = Settings.canDrawOverlays(context)
         notificationsGranted = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        hasPin = PinCredentialStore(AndroidKeystoreVault(context)).hasCredential()
+        hasPin = CredentialStore(AndroidKeystoreVault(context)).hasCredential()
         selectedCount = context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0
         historyEntries = SecurityHistory.recent(context, 8)
         bootRecoveryNeedsAttention = settingsPrefs.getBoolean("boot_recovery_needs_attention", false)
@@ -387,7 +387,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         granted = UsageAccess.isGranted(context)
         overlayGranted = Settings.canDrawOverlays(context)
         notificationsGranted = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        hasPin = PinCredentialStore(AndroidKeystoreVault(context)).hasCredential()
+        hasPin = CredentialStore(AndroidKeystoreVault(context)).hasCredential()
         selectedCount = context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0
         historyEntries = SecurityHistory.recent(context, 8)
         val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
@@ -511,7 +511,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                     onClick = {
                         granted = UsageAccess.isGranted(context)
                         overlayGranted = Settings.canDrawOverlays(context)
-                        hasPin = PinCredentialStore(AndroidKeystoreVault(context)).hasCredential()
+                        hasPin = CredentialStore(AndroidKeystoreVault(context)).hasCredential()
                         when {
                             selectedCount == 0 -> message = "Choose at least one app in My apps first."
                             !hasPin -> message = "Create your secure PIN first."
@@ -581,9 +581,9 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                     enabled = !savingPin,
                     onClick = {
                         if (hasPin && currentPin.isBlank()) {
-                            message = "Enter your current PIN."
+                            message = "Enter your current credential."
                         } else if (pin != confirmPin) {
-                            message = "PINs do not match."
+                            message = "Credentials do not match."
                         } else {
                             savingPin = true
                             val candidate = pin
@@ -592,7 +592,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                             scope.launch {
                                 val result = withContext(Dispatchers.IO) {
                                     runCatching {
-                                        val store = PinCredentialStore(AndroidKeystoreVault(context))
+                                        val store = CredentialStore(AndroidKeystoreVault(context))
                                         if (changingExistingPin) {
                                             val wait = PinConfirmationThrottle.remainingLockoutMillis(context)
                                             if (wait > 0L) {
@@ -624,7 +624,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                             }
                         }
                     }
-                ) { Text(if (savingPin) "Saving…" else "Save PIN") }
+                ) { Text(if (savingPin) "Saving…" else "Save credential") }
             },
             dismissButton = { TextButton(onClick = { showPinDialog = false; currentPin = ""; pin = ""; confirmPin = "" }) { Text("Cancel") } }
         )
@@ -659,7 +659,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                         if (valid) {
                             ProtectionService.stop(context)
                             SecurityHistory.record(context, "Protection stopped by authenticated user")
-                            message = "Protection service stopped after PIN confirmation."
+                            message = "Protection service stopped after credential confirmation."
                             serviceRunning = false
                             showStopAuth = false
                             stopPin = ""
