@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -57,6 +58,7 @@ import com.napplock.app.security.AndroidKeystoreVault
 import com.napplock.app.security.CredentialStore
 import com.napplock.app.security.CredentialType
 import com.napplock.app.security.PinConfirmationThrottle
+import com.napplock.app.security.PatternInputView
 import com.napplock.app.security.SecurityHistory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -695,28 +697,27 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
 
 @Composable
 private fun PatternEntry(label: String, selected: List<String>, onSelected: (List<String>) -> Unit) {
+    var patternView by remember { mutableStateOf<PatternInputView?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, color = Muted, fontSize = 12.sp)
-        Text(if (selected.isEmpty()) "Tap at least 4 different nodes" else selected.joinToString(" → "), color = Color.White)
-        for (row in 0..2) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                for (column in 0..2) {
-                    val node = (row * 3 + column + 1).toString()
-                    val active = node in selected
-                    Box(
-                        Modifier.size(48.dp).background(if (active) Accent else Panel, CircleShape)
-                            .clickable {
-                                if (active) onSelected(selected.filterNot { it == node })
-                                else if (selected.size < 9) onSelected(selected + node)
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(node, color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-                }
+        Text(
+            if (selected.size < 4) "Swipe through at least 4 different dots"
+            else "Pattern captured (${selected.size} dots). Draw again to change.",
+            color = Color.White
+        )
+        AndroidView(
+            factory = { context ->
+                PatternInputView(context).also { patternView = it }
+            },
+            modifier = Modifier.fillMaxWidth().height(220.dp),
+            update = { view ->
+                view.onPatternComplete = { nodes -> onSelected(nodes.map { it.toString() }) }
             }
-        }
-        TextButton(onClick = { onSelected(emptyList()) }) { Text("Clear pattern") }
+        )
+        TextButton(onClick = {
+            patternView?.resetPattern()
+            onSelected(emptyList())
+        }) { Text("Clear pattern") }
     }
 }
 
