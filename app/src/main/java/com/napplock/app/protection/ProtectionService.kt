@@ -332,7 +332,9 @@ class ProtectionService : Service() {
                     }.getOrDefault(false)
                     handler.post {
                         isEnabled = true
-                        credentialInput.text?.clear()\n                        patternSequence.clear()\n                        patternText.text = ""
+                        credentialInput.text?.clear()
+                        patternSequence.clear()
+                        patternText.text = ""
                         if (valid) {
                             failedAttempts = 0
                             blockedUntil = 0L
@@ -383,7 +385,9 @@ class ProtectionService : Service() {
             text = "Use app credential instead"
             visibility = if (fingerprintFirst) android.view.View.VISIBLE else android.view.View.GONE
             setOnClickListener {
-                credentialInput.visibility = if (credentialType == CredentialType.PATTERN) android.view.View.GONE else android.view.View.VISIBLE\n                patternGrid.visibility = if (credentialType == CredentialType.PATTERN) android.view.View.VISIBLE else android.view.View.GONE\n                patternText.visibility = if (credentialType == CredentialType.PATTERN) android.view.View.VISIBLE else android.view.View.GONE
+                credentialInput.visibility = if (credentialType == CredentialType.PATTERN) android.view.View.GONE else android.view.View.VISIBLE
+                patternGrid.visibility = if (credentialType == CredentialType.PATTERN) android.view.View.VISIBLE else android.view.View.GONE
+                patternText.visibility = if (credentialType == CredentialType.PATTERN) android.view.View.VISIBLE else android.view.View.GONE
                 unlock.visibility = android.view.View.VISIBLE
                 visibility = android.view.View.GONE
                 subtitle.text = "Enter your N APP LOCK credential to continue."
@@ -404,7 +408,9 @@ class ProtectionService : Service() {
             addView(subtitle, matchParams())
             addView(biometric, matchParams())
             addView(pinFallback, matchParams())
-            addView(credentialInput, matchParams())\n            addView(patternText, matchParams())\n            addView(patternGrid, matchParams())
+            addView(credentialInput, matchParams())
+            addView(patternText, matchParams())
+            addView(patternGrid, matchParams())
             addView(error, matchParams())
             addView(unlock, matchParams())
             addView(recoveryHint, matchParams())
