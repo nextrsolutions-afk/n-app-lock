@@ -1,0 +1,66 @@
+# N APP LOCK — Security Audit & Hardening Plan
+
+Audit baseline: OWASP MASVS control groups (STORAGE, CRYPTO, AUTH, NETWORK, PLATFORM, CODE, RESILIENCE, PRIVACY) and MASTG-style static/dynamic verification.
+
+## Scope and threat model
+
+N APP LOCK is a local device utility. It has no remote account/backend in the inspected code. Relevant assets are the credential verifier, protected-app selection, protection-enabled state, lockout state, security activity, and OS authorization state.
+
+Assume an attacker may probe exported Android components, observe screenshots/app-switcher snapshots/logs, reverse engineer the package, guess credentials, use rooted/jailbroken devices or runtime instrumentation, exploit dependencies/build pipeline, or revoke Usage Access/overlay/Screen Time authorization.
+
+Important boundary: a normal consumer app cannot prevent Android Settings from force-stopping or uninstalling it, and cannot provide kernel-level app-launch interception. Root/jailbreak/device-owner compromise can bypass local client-side controls. iOS third-party apps cannot intercept arbitrary app launches; FamilyControls/ManagedSettings shields are Apple's supported model. Never market this product as unhackable.
+
+## Changes applied in this audit pass
+
+- Android main app, biometric activity, PIN recovery activity, and overlay lock surface now set secure-window flags to reduce screenshots and recent-app snapshot leakage.
+- Android recovery PIN entry now enforces the same 4–6 digit maximum and guidance as the new PIN policy.
+- Android lock overlay limits the PIN field to six characters.
+- Android secure-vault writes/deletes now use synchronous commit and fail visibly instead of reporting success before persistence completes.
+- Android Keystore now attempts StrongBox-backed AES-256-GCM key generation, then falls back to the platform Keystore provider if StrongBox is unavailable.
+- Android manifest explicitly disables cleartext network traffic; backup was already disabled and internal activities/services/receiver are non-exported.
+- iOS Keychain writes now update existing items rather than deleting first, reducing the gap in which a credential/state item could be absent.
+- iOS protected-app selection and protection-enabled state are migrated from UserDefaults into Keychain using WhenUnlockedThisDeviceOnly; legacy values are migrated on startup.
+
+## Positive controls observed
+
+- Android credential verifier uses a per-credential random 16-byte salt, PBKDF2-HMAC-SHA256 (210,000 iterations), 256-bit verifier, constant-time comparison, and clears temporary arrays where practical.
+- Android vault uses AES-256-GCM with randomized IV and Android Keystore-held key.
+- Android manifest has allowBackup=false; app-internal activities, service and boot receiver are exported=false.
+- Biometric authentication is delegated to AndroidX BiometricPrompt; biometric templates are not read or stored by the app.
+- Android lock-screen and sensitive in-app confirmation paths have persistent escalating lockout counters.
+- PIN recovery requires Android device-owner authentication (secure device credential / strong biometric).
+- iOS uses Keychain with WhenUnlockedThisDeviceOnly and LocalAuthentication for sensitive UI actions.
+- iOS app selection is controlled through Apple's FamilyControls/ManagedSettings APIs.
+
+## Findings and remaining work
+
+### High priority
+1. Threat-boundary limitation: rooted/jailbroken devices and OS-level force-stop/uninstall can defeat an ordinary App Lock. Keep this limitation explicit. Optional fully managed Android Device Owner mode is a separate deployment choice and must never be enabled silently.
+2. Four-digit PIN risk: 4-digit PINs have only 10,000 possibilities. Keep 4–6 as requested, but strongly recommend six digits and make 6 the default. Pattern credentials are generally weaker against shoulder-surfing/smudge attacks; a long passphrase is preferable.
+3. Credential mode integration incomplete: pattern and text-password are a documented design only. Do not present them as working until setup, verification, migration, recovery, lockout and every sensitive confirmation use one shared credential dispatcher.
+4. Android lockout tamperability: attempt counters live in app-private preferences. They resist other ordinary apps, but a rooted attacker can alter/delete them or patch the client. Test reset, reinstall, data-clear and clock-change behavior; do not claim server-enforced lockout.
+5. iOS enforcement boundary: Screen Time authorization can be revoked through iOS settings and does not equal Android-style app-launch interception. Verify shields after app restart, authorization revocation and device restart.
+
+### Medium priority
+6. Hardware-backed assurance: StrongBox is now preferred, but fallback devices may use TEE or software-backed Keystore. Add diagnostics that report hardware security level without exposing secrets; test representative devices.
+7. Release hardening: add a dedicated release build with R8 minification/resource shrinking, no debug symbols/secrets, signing-key isolation, reproducible artifact provenance, and a tested update/rollback process.
+8. Supply-chain checks: add dependency locking and verification, dependency vulnerability scanning, secret scanning, static analysis, and pin third-party GitHub Actions by immutable commit SHA.
+9. Security tests: add Android instrumentation tests for non-exported components, backup disabled, secure-window flags, lockout persistence, vault corruption/key invalidation, and recovery. Add iOS tests for Keychain migration, write failures, authorization revocation, and shield restoration.
+10. Tampering resilience: assess Play Integrity / root detection / debugger or hooking signals as risk indicators only. They are bypassable and must not be the sole security boundary.
+11. Input leakage: confirm no credentials enter logs, crash reports, analytics, clipboard, autofill, or keyboard learning. Consider secure text entry, clearing input buffers and screenshot checks on every sensitive screen.
+12. Security state integrity: test what happens when Keychain/Keystore writes fail. Never visually claim protection is enabled or a new credential is saved if secure persistence failed.
+13. Android overlay design: Usage Access polling and overlays are inherently less robust than OS-level app-lock APIs. Validate OEM battery-kill behavior, permission overlays, accessibility interaction and notification visibility.
+
+## Required verification before release
+
+- Build and unit-test the exact final commit on Android and iOS CI.
+- Run OWASP MASVS/MASTG checklist with evidence for every applicable control; record PASS / FAIL / NOT APPLICABLE rather than assuming compliance.
+- Static analysis: Android Lint, Kotlin analysis, Swift analysis, dependency/SBOM and secret scan.
+- Dynamic testing on physical Android devices: normal, no-StrongBox, StrongBox/TEE if available, biometric absent/enrolled, screen-off, reboot, permission revoked, app force-stop, low-memory/OEM battery policy.
+- Dynamic testing on physical iOS devices with Family Controls entitlement: authorization granted/revoked, app restart, device restart, shield restoration, Keychain unavailable while locked.
+- Authorized penetration test: exported components/IPC, local storage, credential brute force, recovery abuse, overlay interaction, tampering, backups, logs, screenshots, dependency vulnerabilities.
+- Do not claim unhackable, 100% secure, OWASP certified, or MASVS compliant unless independently verified and accurately scoped.
+
+## Release gate
+
+No production security sign-off until all high-priority findings are resolved or explicitly accepted, CI passes on the exact release commit, and physical-device testing plus an independent security review are complete.
