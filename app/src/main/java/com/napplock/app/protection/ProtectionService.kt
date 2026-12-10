@@ -387,11 +387,15 @@ class ProtectionService : Service() {
         private const val POLL_MS = 400L
 
         fun start(context: Context) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putBoolean("protection_enabled", true).apply()
             val intent = Intent(context, ProtectionService::class.java)
             if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
         }
 
         fun stop(context: Context) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putBoolean("protection_enabled", false).apply()
             context.stopService(Intent(context, ProtectionService::class.java))
         }
 
