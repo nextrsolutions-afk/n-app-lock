@@ -142,11 +142,11 @@ class PinRecoveryActivity : FragmentActivity() {
                     return@setOnClickListener
                 }
                 val result = runCatching {
+                    check(PinConfirmationThrottle.resetAfterRecovery(this)) {
+                        "Security lockout could not be reset. Your existing credential has not been changed."
+                    }
                     CredentialStore(AndroidKeystoreVault(this)).create(CredentialType.PIN, candidate)
                     ProtectionService.resetAttempts(this)
-                    check(PinConfirmationThrottle.resetAfterRecovery(this)) {
-                        "Recovery succeeded, but the security throttle could not be reset. Reopen the app and retry after checking device storage."
-                    }
                 }
                 result.onSuccess {
                     Toast.makeText(this, "Your N APP LOCK credential has been reset to a PIN.", Toast.LENGTH_LONG).show()
