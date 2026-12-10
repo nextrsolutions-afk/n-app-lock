@@ -447,7 +447,13 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("1. Secure credential", color = Color.White, fontWeight = FontWeight.Bold)
                 Text(if (hasPin) "A secure credential is saved on this device." else "Create a PIN, pattern or password before enabling protection.", color = Muted)
-                Button(onClick = { credentialType = CredentialStore(AndroidKeystoreVault(context)).currentType() ?: CredentialType.PIN; showPinDialog = true }) { Text(if (hasPin) "Change credential" else "Create credential") }
+                Button(onClick = {
+                    credentialType = CredentialStore(AndroidKeystoreVault(context)).currentType() ?: CredentialType.PIN
+                    currentPin = ""; pin = ""; confirmPin = ""
+                    currentNodes = emptyList(); newNodes = emptyList(); confirmNodes = emptyList()
+                    message = null
+                    showPinDialog = true
+                }) { Text(if (hasPin) "Change credential" else "Create credential") }
                 if (hasPin) {
                     OutlinedButton(
                         onClick = {
@@ -617,6 +623,9 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                                     currentPin = ""
                                     pin = ""
                                     confirmPin = ""
+                                    currentNodes = emptyList()
+                                    newNodes = emptyList()
+                                    confirmNodes = emptyList()
                                     message = "${credentialType.label} saved securely."
                                 }.onFailure {
                                     message = it.message ?: "PIN could not be saved."
@@ -626,7 +635,11 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                     }
                 ) { Text(if (savingPin) "Saving…" else "Save credential") }
             },
-            dismissButton = { TextButton(onClick = { showPinDialog = false; currentPin = ""; pin = ""; confirmPin = "" }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = {
+                showPinDialog = false
+                currentPin = ""; pin = ""; confirmPin = ""
+                currentNodes = emptyList(); newNodes = emptyList(); confirmNodes = emptyList()
+            }) { Text("Cancel") } }
         )
     }
     if (showStopAuth) {
