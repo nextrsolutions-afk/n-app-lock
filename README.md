@@ -28,6 +28,7 @@ A standalone, privacy-first app-protection project for Android and iOS. The Andr
 - On-device security activity list for lock events and PIN success/failure, with a Clear action and a 100-event cap.
 - Permission and protection controls in the Settings overflow, not a third primary tab.
 - App PIN confirmation is required before changing the protected-app list or stopping protection from inside N APP LOCK.
+- Repeated incorrect PIN confirmations for sensitive in-app controls are persistently throttled using the same escalating lockout schedule as the lock screen.
 - Automated Android unit tests and CI APK artifact generation.
 
 ### Android limitations
