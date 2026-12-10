@@ -26,7 +26,8 @@ import androidx.biometric.BiometricManager
 import com.napplock.app.apps.ForegroundAppProbe
 import com.napplock.app.apps.UsageAccess
 import com.napplock.app.security.AndroidKeystoreVault
-import com.napplock.app.security.PinCredentialStore
+import com.napplock.app.security.CredentialStore
+import com.napplock.app.security.CredentialType
 import com.napplock.app.security.SecurityHistory
 import java.util.concurrent.Executors
 
@@ -228,6 +229,9 @@ class ProtectionService : Service() {
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         }
+        val credentialType = runCatching {
+            CredentialStore(AndroidKeystoreVault(this)).currentType()
+        }.getOrNull() ?: CredentialType.PIN
         val biometricEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
             .getBoolean("biometric_unlock_enabled", false)
         val biometricAvailable = runCatching {
@@ -236,23 +240,74 @@ class ProtectionService : Service() {
         }.getOrDefault(false)
         val fingerprintFirst = biometricEnabled && biometricAvailable
         val subtitle = TextView(this).apply {
-            text = if (fingerprintFirst) "Verify with your fingerprint first, or choose PIN instead."
-                else "Enter your N APP LOCK PIN to continue."
+            text = if (fingerprintFirst) "Verify with your strong biometric first, or use your credential."
+                else when (credentialType) {
+                    CredentialType.PIN -> "Enter your 4–6 digit app PIN."
+                    CredentialType.PATTERN -> "Enter your 3×3 unlock pattern."
+                    CredentialType.PASSWORD -> "Enter your app password."
+                }
             textSize = 14f
             setTextColor(0xFFB8C2D8.toInt())
             gravity = Gravity.CENTER
         }
-        val pin = EditText(this).apply {
-            hint = "4–6 digit PIN"
-            filters = arrayOf(android.text.InputFilter.LengthFilter(6))
+        val credentialInput = EditText(this).apply {
+            hint = when (credentialType) {
+                CredentialType.PIN -> "4–6 digit PIN"
+                CredentialType.PATTERN -> "Pattern sequence"
+                CredentialType.PASSWORD -> "Password"
+            }
+            filters = arrayOf(android.text.InputFilter.LengthFilter(if (credentialType == CredentialType.PASSWORD) 64 else 6))
             setSingleLine(true)
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            inputType = when (credentialType) {
+                CredentialType.PIN -> android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                CredentialType.PATTERN -> android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                CredentialType.PASSWORD -> android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            }
             setTextColor(Color.WHITE)
             setHintTextColor(0xFF9AA6C2.toInt())
             setFilterTouchesWhenObscured(true)
             importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
             imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
             gravity = Gravity.CENTER
+        }
+        val patternSequence = mutableListOf<Int>()
+        val patternText = TextView(this).apply {
+            text = ""
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            visibility = if (credentialType == CredentialType.PATTERN) android.view.View.VISIBLE else android.view.View.GONE
+        }
+        val patternGrid = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            visibility = if (credentialType == CredentialType.PATTERN) android.view.View.VISIBLE else android.view.View.GONE
+        }
+        if (credentialType == CredentialType.PATTERN) {
+            for (rowIndex in 0..2) {
+                val row = LinearLayout(this).apply { gravity = Gravity.CENTER }
+                for (column in 0..2) {
+                    val node = rowIndex * 3 + column + 1
+                    val cell = Button(this).apply {
+                        text = node.toString()
+                        setOnClickListener {
+                            if (node !in patternSequence && patternSequence.size < 9) {
+                                patternSequence.add(node)
+                                patternText.text = patternSequence.joinToString(" → ")
+                            }
+                        }
+                    }
+                    row.addView(cell, LinearLayout.LayoutParams(0, 54, 1f).apply {
+                        setMargins(5, 3, 5, 3)
+                    })
+                }
+                patternGrid.addView(row, matchParams())
+            }
+            val clearPattern = Button(this).apply {
+                text = "Clear pattern"
+                setOnClickListener { patternSequence.clear(); patternText.text = "" }
+            }
+            patternGrid.addView(clearPattern, matchParams())
         }
         val error = TextView(this).apply {
             text = ""
@@ -268,27 +323,27 @@ class ProtectionService : Service() {
                     error.text = "Too many attempts. Try again later."
                     return@setOnClickListener
                 }
-                val entered = pin.text?.toString().orEmpty()
+                val entered = if (credentialType == CredentialType.PATTERN) patternSequence.joinToString("-") else credentialInput.text?.toString().orEmpty()
                 isEnabled = false
                 pinWorker.execute {
                     val valid = runCatching {
-                        PinCredentialStore(AndroidKeystoreVault(this@ProtectionService)).verify(entered)
+                        CredentialStore(AndroidKeystoreVault(this@ProtectionService)).verify(entered)
                     }.getOrDefault(false)
                     handler.post {
                         isEnabled = true
-                        pin.text?.clear()
+                        credentialInput.text?.clear()\n                        patternSequence.clear()\n                        patternText.text = ""
                         if (valid) {
                             failedAttempts = 0
                             blockedUntil = 0L
                             securityPrefs.edit().putInt("failed_attempts", 0).putLong("blocked_until", 0L).commit()
-                            SecurityHistory.record(this@ProtectionService, "PIN accepted", target)
+                            SecurityHistory.record(this@ProtectionService, "Credential accepted", target)
                             unlockedPackage = target
                             val timeoutSeconds = getSharedPreferences(PREFS, MODE_PRIVATE)
                                 .getInt("unlock_timeout_seconds", 0).coerceIn(0, 3600)
                             unlockedUntil = UnlockTimeoutPolicy.deadline(System.currentTimeMillis(), timeoutSeconds)
                             removeLock()
                         } else {
-                            SecurityHistory.record(this@ProtectionService, "Incorrect PIN", target)
+                            SecurityHistory.record(this@ProtectionService, "Incorrect credential", target)
                             failedAttempts = (failedAttempts + 1).coerceAtMost(100)
                             val lockoutMs = PinLockoutPolicy.durationMillis(failedAttempts)
                             if (lockoutMs > 0L) {
@@ -327,10 +382,10 @@ class ProtectionService : Service() {
             text = "Use app PIN instead"
             visibility = if (fingerprintFirst) android.view.View.VISIBLE else android.view.View.GONE
             setOnClickListener {
-                pin.visibility = android.view.View.VISIBLE
+                credentialInput.visibility = if (credentialType == CredentialType.PATTERN) android.view.View.GONE else android.view.View.VISIBLE\n                patternGrid.visibility = if (credentialType == CredentialType.PATTERN) android.view.View.VISIBLE else android.view.View.GONE\n                patternText.visibility = if (credentialType == CredentialType.PATTERN) android.view.View.VISIBLE else android.view.View.GONE
                 unlock.visibility = android.view.View.VISIBLE
                 visibility = android.view.View.GONE
-                subtitle.text = "Enter your 4–6 digit N APP LOCK PIN to continue."
+                subtitle.text = "Enter your N APP LOCK credential to continue."
             }
         }
         val recoveryHint = TextView(this).apply {
@@ -348,11 +403,11 @@ class ProtectionService : Service() {
             addView(subtitle, matchParams())
             addView(biometric, matchParams())
             addView(pinFallback, matchParams())
-            addView(pin, matchParams())
+            addView(credentialInput, matchParams())\n            addView(patternText, matchParams())\n            addView(patternGrid, matchParams())
             addView(error, matchParams())
             addView(unlock, matchParams())
             addView(recoveryHint, matchParams())
-            if (fingerprintFirst) pin.visibility = android.view.View.GONE
+            if (fingerprintFirst) { credentialInput.visibility = android.view.View.GONE; patternGrid.visibility = android.view.View.GONE; patternText.visibility = android.view.View.GONE }
         }
         lockView = panel
         val params = WindowManager.LayoutParams(
