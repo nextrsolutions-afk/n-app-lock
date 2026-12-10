@@ -29,26 +29,37 @@ class CredentialStore(
     private val vault: SecureVault,
     private val random: SecureRandom = SecureRandom()
 ) {
-    fun hasCredential(): Boolean = runCatching {
-        val record = vault.read(STORAGE_KEY)
-        if (record != null) {
-            try { decodeType(record) != null } finally { record.fill(0) }
-        } else {
-            val legacy = vault.read(LEGACY_PIN_KEY)
-            try { legacy != null } finally { legacy?.fill(0) }
-        }
-    }.getOrDefault(false)
+    /**
+     * Returns false only when no credential exists. Vault read failures and
+     * malformed/unsupported v2 records are surfaced; treating either as
+     * "not configured" could expose setup or overwrite flows.
+     */
+    fun hasCredential(): Boolean = currentType() != null
 
-    fun currentType(): CredentialType? = runCatching {
+    /**
+     * Returns null only when no credential exists. A corrupt or unsupported
+     * record is an explicit error so callers can fail closed instead of
+     * silently falling back to a PIN or allowing credential replacement.
+     */
+    fun currentType(): CredentialType? {
         val record = vault.read(STORAGE_KEY)
         if (record != null) {
-            try { decodeType(record) } finally { record.fill(0) }
-        } else {
-            val legacy = vault.read(LEGACY_PIN_KEY)
-            try { if (legacy != null) CredentialType.PIN else null }
-            finally { legacy?.fill(0) }
+            try {
+                return decodeType(record)
+                    ?: throw IllegalStateException(
+                        "Saved credential data is damaged or unsupported. Use secure recovery before changing protection."
+                    )
+            } finally {
+                record.fill(0)
+            }
         }
-    }.getOrNull()
+        val legacy = vault.read(LEGACY_PIN_KEY)
+        return try {
+            if (legacy != null) CredentialType.PIN else null
+        } finally {
+            legacy?.fill(0)
+        }
+    }
 
     fun create(type: CredentialType, value: String) {
         require(validate(type, value)) { validationMessage(type) }
