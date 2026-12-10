@@ -23,14 +23,18 @@ jobs:
           java-version: '17'
       - name: Verify Xcode
         run: xcodebuild -version
-      - name: Set up Gradle
+      - name: Set up Gradle caching
         uses: gradle/actions/setup-gradle@v5
-        with:
-          gradle-version: 9.8.1
       - name: Build shared Kotlin framework
-        run: ./gradlew --no-daemon :shared:linkDebugFrameworkIosSimulatorArm64
+        run: |
+          set -euxo pipefail
+          ./gradlew --version
+          ./gradlew --no-daemon --stacktrace :shared:linkDebugFrameworkIosSimulatorArm64
       - name: Build iOS app for simulator
-        run: xcodebuild -project iosApp/NAppLock.xcodeproj -scheme NAppLock -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath iosApp/build/DerivedData CODE_SIGNING_ALLOWED=NO build
+        run: |
+          set -euxo pipefail
+          xcodebuild -version
+          xcodebuild -project iosApp/NAppLock.xcodeproj -scheme NAppLock -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath iosApp/build/DerivedData CODE_SIGNING_ALLOWED=NO build
       - name: Upload iOS simulator app
         uses: actions/upload-artifact@v6
         with:
