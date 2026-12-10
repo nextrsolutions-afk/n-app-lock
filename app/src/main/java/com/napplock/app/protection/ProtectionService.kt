@@ -28,6 +28,7 @@ import com.napplock.app.apps.UsageAccess
 import com.napplock.app.security.AndroidKeystoreVault
 import com.napplock.app.security.CredentialStore
 import com.napplock.app.security.CredentialType
+import com.napplock.app.security.PatternInputView
 import com.napplock.app.security.SecurityHistory
 import java.util.concurrent.Executors
 
@@ -229,18 +230,24 @@ class ProtectionService : Service() {
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         }
-        val credentialType = runCatching {
+        val credentialTypeResult = runCatching {
             CredentialStore(AndroidKeystoreVault(this)).currentType()
-        }.getOrNull() ?: CredentialType.PIN
+        }
+        val credentialUnavailable = credentialTypeResult.isFailure || credentialTypeResult.getOrNull() == null
+        // PIN is only a harmless layout placeholder here. All unlock methods are
+        // disabled below unless a valid stored credential type was read.
+        val credentialType = credentialTypeResult.getOrNull() ?: CredentialType.PIN
         val biometricEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
             .getBoolean("biometric_unlock_enabled", false)
         val biometricAvailable = runCatching {
             BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
                 BiometricManager.BIOMETRIC_SUCCESS
         }.getOrDefault(false)
-        val fingerprintFirst = biometricEnabled && biometricAvailable
+        val fingerprintFirst = !credentialUnavailable && biometricEnabled && biometricAvailable
         val subtitle = TextView(this).apply {
-            text = if (fingerprintFirst) "Verify with your strong biometric first, or use your credential."
+            text = if (credentialUnavailable) {
+                "Saved credential is unavailable. Open N APP LOCK and use secure recovery. App access remains locked."
+            } else if (fingerprintFirst) "Verify with your strong biometric first, or use your credential."
                 else when (credentialType) {
                     CredentialType.PIN -> "Enter your 4–6 digit app PIN."
                     CredentialType.PATTERN -> "Enter your 3×3 unlock pattern."
@@ -272,63 +279,45 @@ class ProtectionService : Service() {
         }
         credentialInput.visibility = if (credentialType == CredentialType.PATTERN) android.view.View.GONE else android.view.View.VISIBLE
         val patternSequence = mutableListOf<Int>()
-        val patternCells = mutableMapOf<Int, Button>()
+        val patternInputView = PatternInputView(this).apply {
+            visibility = if (credentialType == CredentialType.PATTERN && !credentialUnavailable) android.view.View.VISIBLE else android.view.View.GONE
+            onPatternComplete = { nodes ->
+                patternSequence.clear()
+                patternSequence.addAll(nodes)
+                patternText.text = if (nodes.isEmpty()) "" else "● ".repeat(nodes.size).trim()
+            }
+        }
         val patternText = TextView(this).apply {
             text = ""
             textSize = 16f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            visibility = if (credentialType == CredentialType.PATTERN) android.view.View.VISIBLE else android.view.View.GONE
+            visibility = if (credentialType == CredentialType.PATTERN && !credentialUnavailable) android.view.View.VISIBLE else android.view.View.GONE
         }
         val patternGrid = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            visibility = if (credentialType == CredentialType.PATTERN) android.view.View.VISIBLE else android.view.View.GONE
-        }
-        if (credentialType == CredentialType.PATTERN) {
-            for (rowIndex in 0..2) {
-                val row = LinearLayout(this).apply { gravity = Gravity.CENTER }
-                for (column in 0..2) {
-                    val node = rowIndex * 3 + column + 1
-                    val cell = Button(this).apply {
-                        text = node.toString()
-                        setFilterTouchesWhenObscured(true)
-                        setOnClickListener {
-                            if (node !in patternSequence && patternSequence.size < 9) {
-                                patternSequence.add(node)
-                                text = "●"
-                                // Show only the number of selected nodes, never the sequence itself.
-                                patternText.text = "● ".repeat(patternSequence.size).trim()
-                            }
-                        }
-                    }
-                    patternCells[node] = cell
-                    row.addView(cell, LinearLayout.LayoutParams(0, 54, 1f).apply {
-                        setMargins(5, 3, 5, 3)
-                    })
-                }
-                patternGrid.addView(row, matchParams())
-            }
-            val clearPattern = Button(this).apply {
+            visibility = if (credentialType == CredentialType.PATTERN && !credentialUnavailable) android.view.View.VISIBLE else android.view.View.GONE
+            addView(patternInputView, matchParams())
+            addView(Button(this@ProtectionService).apply {
                 text = "Clear pattern"
                 setFilterTouchesWhenObscured(true)
                 setOnClickListener {
                     patternSequence.clear()
+                    patternInputView.resetPattern()
                     patternText.text = ""
-                    patternCells.forEach { (node, button) -> button.text = node.toString() }
                 }
-            }
-            patternGrid.addView(clearPattern, matchParams())
+            }, matchParams())
         }
         val error = TextView(this).apply {
-            text = ""
+            text = if (credentialUnavailable) "Credential storage could not be read. Do not reinstall or clear app data; use secure recovery from N APP LOCK Settings." else ""
             setTextColor(0xFFFF7777.toInt())
             gravity = Gravity.CENTER
         }
         val unlock = Button(this).apply {
             text = "Unlock app"
             setFilterTouchesWhenObscured(true)
-            visibility = if (fingerprintFirst) android.view.View.GONE else android.view.View.VISIBLE
+            visibility = if (fingerprintFirst || credentialUnavailable) android.view.View.GONE else android.view.View.VISIBLE
             setOnClickListener {
                 if (PinLockoutPolicy.isBlocked(blockedUntil, System.currentTimeMillis())) {
                     error.text = "Too many attempts. Try again later."
@@ -344,8 +333,8 @@ class ProtectionService : Service() {
                         isEnabled = true
                         credentialInput.text?.clear()
                         patternSequence.clear()
+                        patternInputView.resetPattern()
                         patternText.text = ""
-                        patternCells.forEach { (node, button) -> button.text = node.toString() }
                         if (valid) {
                             failedAttempts = 0
                             blockedUntil = 0L
@@ -383,7 +372,7 @@ class ProtectionService : Service() {
         }
         val biometric = Button(this).apply {
             text = "Unlock with biometric"
-            visibility = if (fingerprintFirst) android.view.View.VISIBLE else android.view.View.GONE
+            visibility = if (fingerprintFirst && !credentialUnavailable) android.view.View.VISIBLE else android.view.View.GONE
             setOnClickListener {
                 val authIntent = Intent(this@ProtectionService, com.napplock.app.BiometricUnlockActivity::class.java)
                     .putExtra(EXTRA_TARGET_PACKAGE, target)
@@ -394,7 +383,7 @@ class ProtectionService : Service() {
         }
         val pinFallback = Button(this).apply {
             text = "Use app credential instead"
-            visibility = if (fingerprintFirst) android.view.View.VISIBLE else android.view.View.GONE
+            visibility = if (fingerprintFirst && !credentialUnavailable) android.view.View.VISIBLE else android.view.View.GONE
             setOnClickListener {
                 credentialInput.visibility = if (credentialType == CredentialType.PATTERN) android.view.View.GONE else android.view.View.VISIBLE
                 patternGrid.visibility = if (credentialType == CredentialType.PATTERN) android.view.View.VISIBLE else android.view.View.GONE
@@ -425,7 +414,11 @@ class ProtectionService : Service() {
             addView(error, matchParams())
             addView(unlock, matchParams())
             addView(recoveryHint, matchParams())
-            if (fingerprintFirst) { credentialInput.visibility = android.view.View.GONE; patternGrid.visibility = android.view.View.GONE; patternText.visibility = android.view.View.GONE }
+            if (fingerprintFirst || credentialUnavailable) {
+                credentialInput.visibility = android.view.View.GONE
+                patternGrid.visibility = android.view.View.GONE
+                patternText.visibility = android.view.View.GONE
+            }
         }
         lockView = panel
         val params = WindowManager.LayoutParams(
