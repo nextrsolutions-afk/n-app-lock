@@ -51,6 +51,7 @@ import com.napplock.app.apps.UsageAccess
 import com.napplock.app.protection.ProtectionService
 import com.napplock.app.security.AndroidKeystoreVault
 import com.napplock.app.security.PinCredentialStore
+import com.napplock.app.security.PinConfirmationThrottle
 import com.napplock.app.security.SecurityHistory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -283,10 +284,20 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
                     checkingAuth = true
                     val candidate = authPin
                     authScope.launch {
-                        val valid = withContext(Dispatchers.IO) {
-                            runCatching { PinCredentialStore(AndroidKeystoreVault(context)).verify(candidate) }.getOrDefault(false)
+                        val remaining = withContext(Dispatchers.IO) {
+                            PinConfirmationThrottle.remainingLockoutMillis(context).takeIf { it > 0L }
+                                ?: run {
+                                    val valid = runCatching { PinCredentialStore(AndroidKeystoreVault(context)).verify(candidate) }.getOrDefault(false)
+                                    if (valid) PinConfirmationThrottle.recordSuccess(context)
+                                    else PinConfirmationThrottle.recordFailure(context)
+                                }
                         }
                         checkingAuth = false
+                        val valid = remaining == 0L && withContext(Dispatchers.IO) {
+                            // The previous block records failures by returning a positive lockout
+                            // only at milestones; verify again to distinguish a valid PIN.
+                            runCatching { PinCredentialStore(AndroidKeystoreVault(context)).verify(candidate) }.getOrDefault(false)
+                        }
                         if (valid) {
                             val pkg = pendingPackage
                             if (pkg != null) {
@@ -298,7 +309,11 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
                             authPin = ""
                         } else {
                             authPin = ""
-                            authError = "Incorrect PIN. No security settings were changed."
+                            authError = if (remaining > 0L) {
+                                "Too many attempts. Try again in ${(remaining / 60_000L).coerceAtLeast(1)} minute(s)."
+                            } else {
+                                "Incorrect PIN. No security settings were changed."
+                            }
                         }
                     }
                 }) { Text(if (checkingAuth) "Checking…" else "Confirm") }
@@ -577,8 +592,15 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                     checkingStop = true
                     val candidate = stopPin
                     scope.launch {
-                        val valid = withContext(Dispatchers.IO) {
-                            runCatching { PinCredentialStore(AndroidKeystoreVault(context)).verify(candidate) }.getOrDefault(false)
+                        val (valid, remaining) = withContext(Dispatchers.IO) {
+                            val wait = PinConfirmationThrottle.remainingLockoutMillis(context)
+                            if (wait > 0L) false to wait
+                            else {
+                                val accepted = runCatching { PinCredentialStore(AndroidKeystoreVault(context)).verify(candidate) }.getOrDefault(false)
+                                if (accepted) PinConfirmationThrottle.recordSuccess(context)
+                                else PinConfirmationThrottle.recordFailure(context)
+                                accepted to 0L
+                            }
                         }
                         checkingStop = false
                         if (valid) {
@@ -590,7 +612,11 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                             stopPin = ""
                         } else {
                             stopPin = ""
-                            stopError = "Incorrect PIN. Protection remains active."
+                            stopError = if (remaining > 0L) {
+                                "Too many attempts. Try again in ${(remaining / 60_000L).coerceAtLeast(1)} minute(s). Protection remains active."
+                            } else {
+                                "Incorrect PIN. Protection remains active."
+                            }
                         }
                     }
                 }) { Text(if (checkingStop) "Checking…" else "Confirm stop") }
