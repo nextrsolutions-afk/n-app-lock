@@ -133,7 +133,10 @@ private struct SettingsView: View {
                                     .deviceOwnerAuthentication,
                                     localizedReason: "Authenticate to disable N APP LOCK protection"
                                 )
-                                if accepted { manager.protectionEnabled = false }
+                                if accepted {
+                                    do { try manager.setProtectionEnabled(false) }
+                                    catch { authMessage = "Could not securely save the protection change. Protection state was not changed." }
+                                }
                             } catch {
                                 authMessage = "Authentication cancelled or failed. Protection remains enabled."
                             }
@@ -141,8 +144,11 @@ private struct SettingsView: View {
                     }
                     .disabled(!manager.isAuthorized)
                 } else {
-                    Button("Enable protection") { manager.protectionEnabled = true }
-                        .disabled(!manager.isAuthorized)
+                    Button("Enable protection") {
+                        do { try manager.setProtectionEnabled(true) }
+                        catch { authMessage = "Could not securely save the protection change. Protection remains off." }
+                    }
+                    .disabled(!manager.isAuthorized)
                 }
                 if let authMessage {
                     Text(authMessage).font(.footnote).foregroundStyle(.red)
