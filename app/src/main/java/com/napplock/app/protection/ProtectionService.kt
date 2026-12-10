@@ -249,6 +249,9 @@ class ProtectionService : Service() {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
             setTextColor(Color.WHITE)
             setHintTextColor(0xFF9AA6C2.toInt())
+            setFilterTouchesWhenObscured(true)
+            importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+            imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
             gravity = Gravity.CENTER
         }
         val error = TextView(this).apply {
@@ -258,6 +261,7 @@ class ProtectionService : Service() {
         }
         val unlock = Button(this).apply {
             text = "Unlock app"
+            setFilterTouchesWhenObscured(true)
             visibility = if (fingerprintFirst) android.view.View.GONE else android.view.View.VISIBLE
             setOnClickListener {
                 if (PinLockoutPolicy.isBlocked(blockedUntil, System.currentTimeMillis())) {
