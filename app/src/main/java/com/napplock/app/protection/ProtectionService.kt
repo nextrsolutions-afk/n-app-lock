@@ -471,11 +471,11 @@ class ProtectionService : Service() {
             context.stopService(Intent(context, ProtectionService::class.java))
         }
 
-        fun resetAttempts(context: Context) {
+        fun resetAttempts(context: Context): Boolean {
             // Recovery can be launched while the foreground service is stopped.
             // Persist the reset directly instead of starting a background service
             // from an Activity, which Android 8+ may reject.
-            context.getSharedPreferences("n_app_lock_attempts", Context.MODE_PRIVATE)
+            return context.getSharedPreferences("n_app_lock_attempts", Context.MODE_PRIVATE)
                 .edit()
                 .putInt("failed_attempts", 0)
                 .putLong("blocked_until", 0L)
