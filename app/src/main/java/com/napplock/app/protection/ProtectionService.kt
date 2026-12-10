@@ -272,6 +272,7 @@ class ProtectionService : Service() {
         }
         credentialInput.visibility = if (credentialType == CredentialType.PATTERN) android.view.View.GONE else android.view.View.VISIBLE
         val patternSequence = mutableListOf<Int>()
+        val patternCells = mutableMapOf<Int, Button>()
         val patternText = TextView(this).apply {
             text = ""
             textSize = 16f
@@ -295,10 +296,13 @@ class ProtectionService : Service() {
                         setOnClickListener {
                             if (node !in patternSequence && patternSequence.size < 9) {
                                 patternSequence.add(node)
-                                patternText.text = patternSequence.joinToString(" → ")
+                                text = "●"
+                                // Show only the number of selected nodes, never the sequence itself.
+                                patternText.text = "● ".repeat(patternSequence.size).trim()
                             }
                         }
                     }
+                    patternCells[node] = cell
                     row.addView(cell, LinearLayout.LayoutParams(0, 54, 1f).apply {
                         setMargins(5, 3, 5, 3)
                     })
@@ -308,7 +312,11 @@ class ProtectionService : Service() {
             val clearPattern = Button(this).apply {
                 text = "Clear pattern"
                 setFilterTouchesWhenObscured(true)
-                setOnClickListener { patternSequence.clear(); patternText.text = "" }
+                setOnClickListener {
+                    patternSequence.clear()
+                    patternText.text = ""
+                    patternCells.forEach { (node, button) -> button.text = node.toString() }
+                }
             }
             patternGrid.addView(clearPattern, matchParams())
         }
@@ -337,6 +345,7 @@ class ProtectionService : Service() {
                         credentialInput.text?.clear()
                         patternSequence.clear()
                         patternText.text = ""
+                        patternCells.forEach { (node, button) -> button.text = node.toString() }
                         if (valid) {
                             failedAttempts = 0
                             blockedUntil = 0L
