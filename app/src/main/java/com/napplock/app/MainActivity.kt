@@ -169,6 +169,13 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
     var selectedList by remember { mutableIntStateOf(0) }
     var appTypeFilter by remember { mutableStateOf("All") }
     var menuExpanded by remember { mutableStateOf(false) }
+    var showChangeAuth by remember { mutableStateOf(false) }
+    var authPin by remember { mutableStateOf("") }
+    var authError by remember { mutableStateOf<String?>(null) }
+    var pendingPackage by remember { mutableStateOf<String?>(null) }
+    var pendingEnabled by remember { mutableStateOf(false) }
+    var checkingAuth by remember { mutableStateOf(false) }
+    val authScope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         apps = withContext(Dispatchers.IO) {
             InstalledAppRepository(context.packageManager).loadLaunchableApps(context.packageName)
@@ -243,14 +250,63 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
                                 )
                             }
                             Switch(checked = checked, onCheckedChange = { enabled ->
-                                selected = if (enabled) selected + app.packageName else selected - app.packageName
-                                context.getSharedPreferences(PREFS, 0).edit().putStringSet(PROTECTED_APPS, selected.toSet()).apply()
+                                pendingPackage = app.packageName
+                                pendingEnabled = enabled
+                                authPin = ""
+                                authError = null
+                                showChangeAuth = true
                             })
                         }
                     }
                 }
             }
         }
+    }
+    if (showChangeAuth) {
+        AlertDialog(
+            onDismissRequest = { if (!checkingAuth) showChangeAuth = false },
+            title = { Text("Confirm security change") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Enter your N APP LOCK PIN to change the protected-app list.")
+                    OutlinedTextField(
+                        value = authPin,
+                        onValueChange = { authPin = it.filter(Char::isDigit).take(12) },
+                        label = { Text("App PIN") },
+                        singleLine = true
+                    )
+                    authError?.let { Text(it, color = Color(0xFFFF7777)) }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !checkingAuth && authPin.isNotBlank(), onClick = {
+                    checkingAuth = true
+                    val candidate = authPin
+                    authScope.launch {
+                        val valid = withContext(Dispatchers.IO) {
+                            runCatching { PinCredentialStore(AndroidKeystoreVault(context)).verify(candidate) }.getOrDefault(false)
+                        }
+                        checkingAuth = false
+                        if (valid) {
+                            val pkg = pendingPackage
+                            if (pkg != null) {
+                                selected = if (pendingEnabled) selected + pkg else selected - pkg
+                                context.getSharedPreferences(PREFS, 0).edit().putStringSet(PROTECTED_APPS, selected.toSet()).apply()
+                                SecurityHistory.record(context, "Protected-app list changed", pkg)
+                            }
+                            showChangeAuth = false
+                            authPin = ""
+                        } else {
+                            authPin = ""
+                            authError = "Incorrect PIN. No security settings were changed."
+                        }
+                    }
+                }) { Text(if (checkingAuth) "Checking…" else "Confirm") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showChangeAuth = false; authPin = "" }) { Text("Cancel") }
+            }
+        )
     }
 }
 
