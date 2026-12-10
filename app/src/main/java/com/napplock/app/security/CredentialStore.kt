@@ -1,5 +1,6 @@
 package com.napplock.app.security
 
+import com.napplock.shared.security.PinPolicy
 import com.napplock.shared.security.SecureVault
 import java.nio.ByteBuffer
 import java.security.MessageDigest
@@ -19,37 +20,52 @@ enum class CredentialType(val id: Byte, val label: String) {
 
 /**
  * Unified local credential verifier. Only a salted PBKDF2 verifier is stored;
- * raw PINs, patterns and passwords never enter the vault.
+ * raw credentials never enter the vault.
  *
- * Pattern is a 3x3 grid sequence using node IDs 1..9, with at least four
- * distinct nodes. Passwords are 8..64 characters. PIN remains 4..6 digits.
+ * Pattern uses a 3x3 grid sequence (node IDs 1..9), with at least four
+ * distinct nodes. Passwords are 8..64 characters. PIN remains 4..6 ASCII digits.
  */
 class CredentialStore(
     private val vault: SecureVault,
     private val random: SecureRandom = SecureRandom()
 ) {
-    fun hasCredential(): Boolean = runCatching {
-        vault.read(STORAGE_KEY)?.let { decodeType(it) } != null ||
-            vault.read(LEGACY_PIN_KEY) != null
-    }.getOrDefault(false)
+    fun hasCredential(): Boolean {
+        val record = vault.read(STORAGE_KEY)
+        if (record != null) {
+            return try { decodeType(record) != null } finally { record.fill(0) }
+        }
+        val legacy = vault.read(LEGACY_PIN_KEY)
+        return try { legacy != null } finally { legacy?.fill(0) }
+    }
 
-    fun currentType(): CredentialType? = runCatching {
-        vault.read(STORAGE_KEY)?.let(::decodeType)
-            ?: if (vault.read(LEGACY_PIN_KEY) != null) CredentialType.PIN else null
-    }.getOrNull()
+    fun currentType(): CredentialType? {
+        val record = vault.read(STORAGE_KEY)
+        if (record != null) {
+            return try { decodeType(record) } finally { record.fill(0) }
+        }
+        val legacy = vault.read(LEGACY_PIN_KEY)
+        return try { if (legacy != null) CredentialType.PIN else null }
+        finally { legacy?.fill(0) }
+    }
 
     fun create(type: CredentialType, value: String) {
         require(validate(type, value)) { validationMessage(type) }
         val salt = ByteArray(SALT_BYTES).also(random::nextBytes)
-        val verifier = derive(value, salt)
+        var verifier: ByteArray? = null
         try {
+            verifier = derive(value, salt)
             val record = ByteBuffer.allocate(RECORD_BYTES)
                 .put(FORMAT_VERSION).put(type.id).put(salt).put(verifier).array()
-            vault.write(STORAGE_KEY, record)
-            // Remove the old PIN record only after the replacement was saved.
+            try {
+                // Commit the replacement before attempting legacy cleanup.
+                vault.write(STORAGE_KEY, record)
+            } finally {
+                record.fill(0)
+            }
+            // A stale legacy verifier is harmless once v2 exists; cleanup is best effort.
             runCatching { vault.delete(LEGACY_PIN_KEY) }
         } finally {
-            verifier.fill(0)
+            verifier?.fill(0)
             salt.fill(0)
         }
     }
@@ -60,18 +76,26 @@ class CredentialStore(
             // Backward-compatible verification for installs created before v2.
             return runCatching { PinCredentialStore(vault).verify(value) }.getOrDefault(false)
         }
-        if (record.size != RECORD_BYTES || record[0] != FORMAT_VERSION) return false
-        val type = CredentialType.fromId(record[1]) ?: return false
-        if (!validate(type, value)) return false
-        val salt = record.copyOfRange(2, 2 + SALT_BYTES)
-        val expected = record.copyOfRange(2 + SALT_BYTES, RECORD_BYTES)
-        val actual = derive(value, salt)
-        return try {
-            MessageDigest.isEqual(expected, actual)
+        try {
+            if (record.size != RECORD_BYTES || record[0] != FORMAT_VERSION) return false
+            val type = CredentialType.fromId(record[1]) ?: return false
+            if (!validate(type, value)) return false
+            val salt = record.copyOfRange(2, 2 + SALT_BYTES)
+            val expected = record.copyOfRange(2 + SALT_BYTES, RECORD_BYTES)
+            val actual = try { derive(value, salt) } catch (error: Exception) {
+                expected.fill(0)
+                salt.fill(0)
+                throw error
+            }
+            return try {
+                MessageDigest.isEqual(expected, actual)
+            } finally {
+                salt.fill(0)
+                expected.fill(0)
+                actual.fill(0)
+            }
         } finally {
-            salt.fill(0)
-            actual.fill(0)
-            expected.fill(0)
+            record.fill(0)
         }
     }
 
@@ -81,24 +105,26 @@ class CredentialStore(
     }
 
     fun validate(type: CredentialType, value: String): Boolean = when (type) {
-        CredentialType.PIN -> value.length in 4..6 && value.all(Char::isDigit)
+        CredentialType.PIN -> value.length in 4..6 && PinPolicy.validate(value).accepted
         CredentialType.PATTERN -> {
             val nodes = value.split("-")
             nodes.size in 4..9 && nodes.all { it.length == 1 && it[0] in '1'..'9' } &&
                 nodes.distinct().size == nodes.size
         }
-        CredentialType.PASSWORD -> value.length in 8..64 && value.any(Char::isLetter) &&
-            value.any(Char::isDigit)
+        CredentialType.PASSWORD -> value.length in 8..64 &&
+            value.any(Char::isLetter) && value.any(Char::isDigit)
     }
 
     private fun validationMessage(type: CredentialType): String = when (type) {
-        CredentialType.PIN -> "PIN must contain 4–6 digits."
+        CredentialType.PIN -> "PIN must be 4–6 digits. Avoid repeated or sequential digits."
         CredentialType.PATTERN -> "Pattern must use at least 4 different nodes from the 3×3 grid."
         CredentialType.PASSWORD -> "Password must be 8–64 characters and include letters and numbers."
     }
 
     private fun decodeType(record: ByteArray): CredentialType? =
-        if (record.size == RECORD_BYTES && record[0] == FORMAT_VERSION) CredentialType.fromId(record[1]) else null
+        if (record.size == RECORD_BYTES && record[0] == FORMAT_VERSION) {
+            CredentialType.fromId(record[1])
+        } else null
 
     private fun derive(value: String, salt: ByteArray): ByteArray {
         val password = value.toCharArray()
