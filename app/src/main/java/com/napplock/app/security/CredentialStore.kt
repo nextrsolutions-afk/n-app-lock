@@ -29,24 +29,26 @@ class CredentialStore(
     private val vault: SecureVault,
     private val random: SecureRandom = SecureRandom()
 ) {
-    fun hasCredential(): Boolean {
+    fun hasCredential(): Boolean = runCatching {
         val record = vault.read(STORAGE_KEY)
         if (record != null) {
-            return try { decodeType(record) != null } finally { record.fill(0) }
+            try { decodeType(record) != null } finally { record.fill(0) }
+        } else {
+            val legacy = vault.read(LEGACY_PIN_KEY)
+            try { legacy != null } finally { legacy?.fill(0) }
         }
-        val legacy = vault.read(LEGACY_PIN_KEY)
-        return try { legacy != null } finally { legacy?.fill(0) }
-    }
+    }.getOrDefault(false)
 
-    fun currentType(): CredentialType? {
+    fun currentType(): CredentialType? = runCatching {
         val record = vault.read(STORAGE_KEY)
         if (record != null) {
-            return try { decodeType(record) } finally { record.fill(0) }
+            try { decodeType(record) } finally { record.fill(0) }
+        } else {
+            val legacy = vault.read(LEGACY_PIN_KEY)
+            try { if (legacy != null) CredentialType.PIN else null }
+            finally { legacy?.fill(0) }
         }
-        val legacy = vault.read(LEGACY_PIN_KEY)
-        return try { if (legacy != null) CredentialType.PIN else null }
-        finally { legacy?.fill(0) }
-    }
+    }.getOrNull()
 
     fun create(type: CredentialType, value: String) {
         require(validate(type, value)) { validationMessage(type) }
