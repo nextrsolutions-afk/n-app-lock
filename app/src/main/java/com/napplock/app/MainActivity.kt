@@ -592,7 +592,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                     Text("Choose credential type", color = Muted, fontSize = 12.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         CredentialType.entries.forEach { type ->
-                            FilterChip(selected = credentialType == type, onClick = {
+                            FilterChip(selected = credentialType == type, enabled = !savingPin, onClick = {
                                 credentialType = type; pin = ""; confirmPin = ""; newNodes = emptyList(); confirmNodes = emptyList()
                             }, label = { Text(type.label) })
                         }
@@ -627,6 +627,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                             savingPin = true
                             val candidate = pin
                             val previous = currentPin
+                            val selectedType = credentialType
                             val changingExistingPin = hasPin
                             scope.launch {
                                 val result = withContext(Dispatchers.IO) {
@@ -649,13 +650,13 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                                             }
                                             PinConfirmationThrottle.recordSuccess(context)
                                         }
-                                        store.create(credentialType, candidate)
+                                        store.create(selectedType, candidate)
                                     }
                                 }
                                 savingPin = false
                                 result.onSuccess {
                                     hasPin = true
-                                    existingCredentialType = credentialType
+                                    existingCredentialType = selectedType
                                     credentialReadError = null
                                     showPinDialog = false
                                     currentPin = ""
@@ -664,7 +665,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                                     currentNodes = emptyList()
                                     newNodes = emptyList()
                                     confirmNodes = emptyList()
-                                    message = "${credentialType.label} saved securely."
+                                    message = "${selectedType.label} saved securely."
                                 }.onFailure {
                                     message = it.message ?: "PIN could not be saved."
                                 }
