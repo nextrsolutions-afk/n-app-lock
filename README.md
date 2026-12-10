@@ -17,7 +17,7 @@ A standalone, privacy-first app-protection project for Android and iOS. The Andr
 
 - Two primary destinations: Overview and My Apps.
 - My Apps separates Locked Apps and Unlocked Apps, with launcher-visible app discovery, app icons, and System/User filters.
-- Unified Android credential setup and verification supports PIN (4–6 digits), a 3×3 tap-sequence pattern (at least 4 distinct nodes), or a text password (8–64 characters with letters and numbers). All modes use a random salt and PBKDF2-HMAC-SHA256 verifier stored in the Android Keystore-backed encrypted vault; raw credentials are not persisted. Existing PIN verifier records remain verifiable until the user changes credentials.
+- Unified Android credential setup and verification supports PIN (4–6 digits), a 3×3 swipe pattern (at least 4 distinct nodes, with intermediate nodes included), or a text password (8–64 characters with letters and numbers). All modes use a random salt and PBKDF2-HMAC-SHA256 verifier stored in the Android Keystore-backed encrypted vault; raw credentials are not persisted. Existing PIN verifier records remain verifiable until the user changes credentials.
 - Credential recovery gated by Android strong biometric or device credential; recovery resets the selected credential to a new PIN.
 - Optional Android lock-screen biometric unlock using AndroidX BiometricPrompt; when enabled, the lock screen presents fingerprint/strong-biometric as the primary method and hides the PIN field until the user chooses “Use app PIN instead”. It is OFF by default and the app PIN remains available.
 - User-started foreground protection service using Usage Access and a user-approved overlay lock surface.
@@ -29,7 +29,7 @@ A standalone, privacy-first app-protection project for Android and iOS. The Andr
 - Permission and protection controls in the Settings overflow, not a third primary tab.
 - Current app credential confirmation is required before changing the protected-app list or stopping protection from inside N APP LOCK.
 - Repeated incorrect credential confirmations for sensitive in-app controls are persistently throttled using the same escalating lockout schedule as the lock screen.
-- Automated Android unit tests and CI APK artifact generation.
+- Automated Android unit tests covering credential round-trips, weak credentials, legacy migration, corrupt records, and vault read/write failures; CI APK artifact generation.
 - Android release variant configured with R8 minification and resource shrinking; CI attempts both debug and minified release assembly.
 
 ### Android limitations
@@ -71,7 +71,7 @@ A successful Android workflow builds both debug and minified release variants an
 ## Remaining engineering work
 
 1. Validate the opt-in Android fingerprint-first flow, reboot recovery, and iOS Touch ID/Face ID + passcode fallback on physical devices.
-2. Expand automated tests for lockout persistence, history retention, and protection state transitions (unlock-timeout boundary tests are included).
+2. Expand automated tests for lockout persistence, history retention, and protection state transitions; credential lifecycle and vault-failure regression tests are now included.
 3. Add iOS DeviceActivity scheduling only where platform authorization and APIs support the use case.
 4. Verify current code on physical Android and iOS devices and document supported OEM/OS combinations.
 5. Produce signed release builds only after store entitlement, signing, privacy, and policy requirements are satisfied.
