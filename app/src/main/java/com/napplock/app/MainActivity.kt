@@ -394,14 +394,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         serviceRunning = activityManager.getRunningServices(100).orEmpty().any { it.service.className == ProtectionService::class.java.name }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        granted = UsageAccess.isGranted(context)
-        overlayGranted = Settings.canDrawOverlays(context)
-        notificationsGranted = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        hasPin = CredentialStore(AndroidKeystoreVault(context)).hasCredential()
-        selectedCount = context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0
-        historyEntries = SecurityHistory.recent(context, 8)
-        val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
-        serviceRunning = activityManager.getRunningServices(100).orEmpty().any { it.service.className == ProtectionService::class.java.name }
+        refreshHealth()
     }
     Column(modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
