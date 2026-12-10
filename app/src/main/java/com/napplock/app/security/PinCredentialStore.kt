@@ -14,7 +14,7 @@ class PinCredentialStore(
     private val random: SecureRandom = SecureRandom()
 ) {
     fun hasCredential(): Boolean {
-        val record = runCatching { vault.read(STORAGE_KEY) }.getOrNull() ?: return false
+        val record = vault.read(STORAGE_KEY) ?: return false
         return try { record.size == RECORD_BYTES && record[0] == FORMAT_VERSION }
         finally { record.fill(0) }
     }
