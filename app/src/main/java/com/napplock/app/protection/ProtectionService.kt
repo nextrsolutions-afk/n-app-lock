@@ -234,6 +234,7 @@ class ProtectionService : Service() {
             CredentialStore(AndroidKeystoreVault(this)).currentType()
         }
         val credentialUnavailable = credentialTypeResult.isFailure || credentialTypeResult.getOrNull() == null
+        var unlockUnavailable = credentialUnavailable
         // PIN is only a harmless layout placeholder here. All unlock methods are
         // disabled below unless a valid stored credential type was read.
         val credentialType = credentialTypeResult.getOrNull() ?: CredentialType.PIN
