@@ -16,6 +16,7 @@ import androidx.fragment.app.FragmentActivity
 import com.napplock.app.security.AndroidKeystoreVault
 import com.napplock.app.security.CredentialStore
 import com.napplock.app.security.CredentialType
+import com.napplock.app.security.PinConfirmationThrottle
 import com.napplock.app.protection.ProtectionService
 import java.util.concurrent.Executor
 
@@ -34,7 +35,7 @@ class PinRecoveryActivity : FragmentActivity() {
 
         val store = CredentialStore(AndroidKeystoreVault(this))
         if (!store.hasCredential()) {
-            Toast.makeText(this, "No app PIN is configured on this device.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "No N APP LOCK credential is configured on this device.", Toast.LENGTH_LONG).show()
             finish()
             return
         }
@@ -143,6 +144,9 @@ class PinRecoveryActivity : FragmentActivity() {
                 val result = runCatching {
                     CredentialStore(AndroidKeystoreVault(this)).create(CredentialType.PIN, candidate)
                     ProtectionService.resetAttempts(this)
+                    check(PinConfirmationThrottle.resetAfterRecovery(this)) {
+                        "Recovery succeeded, but the security throttle could not be reset. Reopen the app and retry after checking device storage."
+                    }
                 }
                 result.onSuccess {
                     Toast.makeText(this, "Your N APP LOCK credential has been reset to a PIN.", Toast.LENGTH_LONG).show()
