@@ -284,20 +284,19 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
                     checkingAuth = true
                     val candidate = authPin
                     authScope.launch {
-                        val remaining = withContext(Dispatchers.IO) {
-                            PinConfirmationThrottle.remainingLockoutMillis(context).takeIf { it > 0L }
-                                ?: run {
-                                    val valid = runCatching { PinCredentialStore(AndroidKeystoreVault(context)).verify(candidate) }.getOrDefault(false)
-                                    if (valid) PinConfirmationThrottle.recordSuccess(context)
-                                    else PinConfirmationThrottle.recordFailure(context)
-                                }
+                        val (valid, remaining) = withContext(Dispatchers.IO) {
+                            val wait = PinConfirmationThrottle.remainingLockoutMillis(context)
+                            if (wait > 0L) false to wait
+                            else {
+                                val accepted = runCatching {
+                                    PinCredentialStore(AndroidKeystoreVault(context)).verify(candidate)
+                                }.getOrDefault(false)
+                                if (accepted) PinConfirmationThrottle.recordSuccess(context)
+                                else PinConfirmationThrottle.recordFailure(context)
+                                accepted to 0L
+                            }
                         }
                         checkingAuth = false
-                        val valid = remaining == 0L && withContext(Dispatchers.IO) {
-                            // The previous block records failures by returning a positive lockout
-                            // only at milestones; verify again to distinguish a valid PIN.
-                            runCatching { PinCredentialStore(AndroidKeystoreVault(context)).verify(candidate) }.getOrDefault(false)
-                        }
                         if (valid) {
                             val pkg = pendingPackage
                             if (pkg != null) {
