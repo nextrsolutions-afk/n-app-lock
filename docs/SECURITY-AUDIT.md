@@ -14,8 +14,9 @@ Important boundary: a normal consumer app cannot prevent Android Settings from f
 
 - Android main app, biometric activity, PIN recovery activity, and overlay lock surface now set secure-window flags to reduce screenshots and recent-app snapshot leakage.
 - Android recovery PIN entry now enforces the same 4–6 digit maximum and guidance as the new PIN policy.
-- Android lock overlay limits the PIN field to six characters, blocks obscured touches, excludes autofill, and requests no personalized keyboard learning.
-- All Android settings/recovery PIN inputs are masked and limited to six digits; sensitive windows use secure-screen flags.
+- Android lock overlay supports PIN, 3×3 pattern node sequences and passwords; text entry is masked, blocks obscured touches, excludes autofill, and requests no personalized keyboard learning.
+- Android Settings now supports a unified credential dispatcher for PIN (4–6 digits), 3×3 pattern (at least four distinct nodes), and password (8–64 characters with letters and numbers). Lock-screen verification, app-list changes and protection shutdown use the same verifier and throttling policy. Pattern/password credentials are salted PBKDF2-HMAC-SHA256 verifiers in the encrypted Keystore vault; raw values are not persisted. Existing legacy PIN verifier records remain supported until credential upgrade.
+- Secure recovery now resets any credential mode to a new PIN after Android device credential / strong-biometric authentication.
 - Android secure-vault writes/deletes now use synchronous commit and fail visibly instead of reporting success before persistence completes.
 - Android Keystore now attempts StrongBox-backed AES-256-GCM key generation, then falls back to the platform Keystore provider if StrongBox is unavailable.
 - Android manifest explicitly disables cleartext network traffic; backup was already disabled and internal activities/services/receiver are non-exported.
@@ -40,7 +41,7 @@ Important boundary: a normal consumer app cannot prevent Android Settings from f
 ### High priority
 1. Threat-boundary limitation: rooted/jailbroken devices and OS-level force-stop/uninstall can defeat an ordinary App Lock. Keep this limitation explicit. Optional fully managed Android Device Owner mode is a separate deployment choice and must never be enabled silently.
 2. Four-digit PIN risk: 4-digit PINs have only 10,000 possibilities. Keep 4–6 as requested, but strongly recommend six digits and make 6 the default. Pattern credentials are generally weaker against shoulder-surfing/smudge attacks; a long passphrase is preferable.
-3. Credential mode integration incomplete: pattern and text-password are a documented design only. Do not present them as working until setup, verification, migration, recovery, lockout and every sensitive confirmation use one shared credential dispatcher.
+3. Credential mode integration: Android PIN, pattern and password are now wired through one verifier for setup, protected-app lock overlay, app-list changes, shutdown, and escalating lockout. Remaining verification: run the new unit tests, exercise legacy PIN migration and recovery on CI/devices, and validate keyboard/accessibility behavior. Pattern mode uses a tap-sequence over nine numbered nodes rather than a continuous swipe gesture; document this clearly in UI.
 4. Android lockout tamperability: attempt counters live in app-private preferences. They resist other ordinary apps, but a rooted attacker can alter/delete them or patch the client. Test reset, reinstall, data-clear and clock-change behavior; do not claim server-enforced lockout.
 5. iOS enforcement boundary: Screen Time authorization can be revoked through iOS settings and does not equal Android-style app-launch interception. Verify shields after app restart, authorization revocation and device restart.
 
@@ -56,7 +57,7 @@ Important boundary: a normal consumer app cannot prevent Android Settings from f
 
 ## Required verification before release
 
-- Build and unit-test the exact final commit on Android and iOS CI, including the minified Android release variant.
+- Build and unit-test the exact final commit on Android and iOS CI, including the minified Android release variant and PIN/pattern/password verifier tests.
 - Run OWASP MASVS/MASTG checklist with evidence for every applicable control; record PASS / FAIL / NOT APPLICABLE rather than assuming compliance.
 - Static analysis: Android Lint, Kotlin analysis, Swift analysis, dependency/SBOM and secret scan.
 - Dynamic testing on physical Android devices: normal, no-StrongBox, StrongBox/TEE if available, biometric absent/enrolled, screen-off, reboot, permission revoked, app force-stop, low-memory/OEM battery policy.
