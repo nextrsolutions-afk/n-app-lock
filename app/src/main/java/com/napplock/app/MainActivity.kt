@@ -13,6 +13,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -42,6 +43,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -275,6 +278,8 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
                         value = authPin,
                         onValueChange = { authPin = it.filter(Char::isDigit).take(6) },
                         label = { Text("App PIN") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        visualTransformation = PasswordVisualTransformation(),
                         singleLine = true
                     )
                     authError?.let { Text(it, color = Color(0xFFFF7777)) }
@@ -533,7 +538,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (hasPin) {
-                        OutlinedTextField(value = currentPin, onValueChange = { currentPin = it.filter(Char::isDigit).take(12) }, label = { Text("Current PIN") }, singleLine = true)
+                        OutlinedTextField(value = currentPin, onValueChange = { currentPin = it.filter(Char::isDigit).take(6) }, label = { Text("Current PIN") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation(), singleLine = true)
                     }
                     OutlinedTextField(value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(12) }, label = { Text("New PIN") }, singleLine = true)
                     OutlinedTextField(value = confirmPin, onValueChange = { confirmPin = it.filter(Char::isDigit).take(12) }, label = { Text("Confirm PIN") }, singleLine = true)
