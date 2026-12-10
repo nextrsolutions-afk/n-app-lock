@@ -45,18 +45,28 @@ class AndroidKeystoreVault(context: Context) : SecureVault {
     private fun getOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
-        generator.init(
-            KeyGenParameterSpec.Builder(
+        // Prefer StrongBox-backed storage when the device provides it. Fall back
+        // to the Android Keystore's normal hardware-backed TEE/software provider
+        // on devices without StrongBox; never store the AES key in app preferences.
+        fun generate(strongBox: Boolean): SecretKey {
+            val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
+            val builder = KeyGenParameterSpec.Builder(
                 KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
             )
                 .setKeySize(256)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setRandomizedEncryptionRequired(true)
-                .build()
-        )
-        return generator.generateKey()
+            if (strongBox) builder.setIsStrongBoxBacked(true)
+            generator.init(builder.build())
+            return generator.generateKey()
+        }
+        return try {
+            generate(strongBox = true)
+        } catch (_: Exception) {
+            runCatching { keyStore.deleteEntry(KEY_ALIAS) }
+            generate(strongBox = false)
+        }
     }
 
     private fun storageKey(key: String): String {
