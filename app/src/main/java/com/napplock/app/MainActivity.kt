@@ -540,8 +540,8 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                     if (hasPin) {
                         OutlinedTextField(value = currentPin, onValueChange = { currentPin = it.filter(Char::isDigit).take(6) }, label = { Text("Current PIN") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation(), singleLine = true)
                     }
-                    OutlinedTextField(value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(12) }, label = { Text("New PIN") }, singleLine = true)
-                    OutlinedTextField(value = confirmPin, onValueChange = { confirmPin = it.filter(Char::isDigit).take(12) }, label = { Text("Confirm PIN") }, singleLine = true)
+                    OutlinedTextField(value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(6) }, label = { Text("New PIN") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                    OutlinedTextField(value = confirmPin, onValueChange = { confirmPin = it.filter(Char::isDigit).take(6) }, label = { Text("Confirm PIN") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation(), singleLine = true)
                     Text("Use 4–6 digits. Avoid repeated or sequential numbers.", color = Muted, fontSize = 12.sp)
                     message?.let { Text(it, color = Color(0xFFFF7777), fontSize = 12.sp) }
                 }
@@ -606,7 +606,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Enter your app PIN to stop N APP LOCK protection. This prevents an ordinary in-app tap from disabling all locks.")
-                    OutlinedTextField(value = stopPin, onValueChange = { stopPin = it.filter(Char::isDigit).take(12) }, label = { Text("App PIN") }, singleLine = true)
+                    OutlinedTextField(value = stopPin, onValueChange = { stopPin = it.filter(Char::isDigit).take(6) }, label = { Text("App PIN") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation(), singleLine = true)
                     stopError?.let { Text(it, color = Color(0xFFFF7777)) }
                 }
             },
