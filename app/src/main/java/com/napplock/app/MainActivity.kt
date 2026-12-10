@@ -318,6 +318,10 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     var notificationsGranted by remember { mutableStateOf(Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) }
     var hasPin by remember { mutableStateOf(PinCredentialStore(AndroidKeystoreVault(context)).hasCredential()) }
     var showPinDialog by remember { mutableStateOf(false) }
+    var showStopAuth by remember { mutableStateOf(false) }
+    var stopPin by remember { mutableStateOf("") }
+    var stopError by remember { mutableStateOf<String?>(null) }
+    var checkingStop by remember { mutableStateOf(false) }
     var currentPin by remember { mutableStateOf("") }
     var pin by remember { mutableStateOf("") }
     var confirmPin by remember { mutableStateOf("") }
@@ -492,7 +496,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Enable app protection") }
-                OutlinedButton(onClick = { ProtectionService.stop(context); message = "Protection service stopped." }, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { stopPin = ""; stopError = null; showStopAuth = true }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Rounded.Stop, null); Spacer(Modifier.width(8.dp)); Text("Stop protection")
                 }
                 Text("Protection uses a user-started foreground monitor, Usage Access and an approved overlay. Battery restrictions and some device manufacturers can affect reliability.", color = Muted, fontSize = 12.sp)
@@ -555,6 +559,43 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                 ) { Text(if (savingPin) "Saving…" else "Save PIN") }
             },
             dismissButton = { TextButton(onClick = { showPinDialog = false; currentPin = ""; pin = ""; confirmPin = "" }) { Text("Cancel") } }
+        )
+    }
+    if (showStopAuth) {
+        AlertDialog(
+            onDismissRequest = { if (!checkingStop) showStopAuth = false },
+            title = { Text("Authorize protection shutdown") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Enter your app PIN to stop N APP LOCK protection. This prevents an ordinary in-app tap from disabling all locks.")
+                    OutlinedTextField(value = stopPin, onValueChange = { stopPin = it.filter(Char::isDigit).take(12) }, label = { Text("App PIN") }, singleLine = true)
+                    stopError?.let { Text(it, color = Color(0xFFFF7777)) }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !checkingStop && stopPin.isNotBlank(), onClick = {
+                    checkingStop = true
+                    val candidate = stopPin
+                    scope.launch {
+                        val valid = withContext(Dispatchers.IO) {
+                            runCatching { PinCredentialStore(AndroidKeystoreVault(context)).verify(candidate) }.getOrDefault(false)
+                        }
+                        checkingStop = false
+                        if (valid) {
+                            ProtectionService.stop(context)
+                            SecurityHistory.record(context, "Protection stopped by authenticated user")
+                            message = "Protection service stopped after PIN confirmation."
+                            serviceRunning = false
+                            showStopAuth = false
+                            stopPin = ""
+                        } else {
+                            stopPin = ""
+                            stopError = "Incorrect PIN. Protection remains active."
+                        }
+                    }
+                }) { Text(if (checkingStop) "Checking…" else "Confirm stop") }
+            },
+            dismissButton = { TextButton(onClick = { showStopAuth = false; stopPin = "" }) { Text("Cancel") } }
         )
     }
 }
