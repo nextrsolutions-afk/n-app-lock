@@ -18,7 +18,7 @@ A standalone, privacy-first app-protection project for Android and iOS. The Andr
 - Two primary destinations: Overview and My Apps.
 - My Apps separates Locked Apps and Unlocked Apps, with launcher-visible app discovery, app icons, and System/User filters.
 - Unified Android credential setup and verification supports PIN (4–6 digits), a 3×3 swipe pattern (at least 4 distinct nodes, with intermediate nodes included), or a text password (8–64 characters with letters and numbers). All modes use a random salt and PBKDF2-HMAC-SHA256 verifier stored in the Android Keystore-backed encrypted vault; raw credentials are not persisted. Existing PIN verifier records remain verifiable until the user changes credentials.
-- Credential recovery gated by Android strong biometric or device credential; recovery resets the selected credential to a new PIN.
+- Credential recovery gated by Android strong biometric or device credential; recovery resets the selected credential to a new PIN and can reset damaged credential-vault records/Keystore key only after successful Android system authentication.
 - Optional Android lock-screen biometric unlock using AndroidX BiometricPrompt; when enabled, the lock screen presents fingerprint/strong-biometric as the primary method and hides the PIN field until the user chooses “Use app PIN instead”. It is OFF by default and the app PIN remains available.
 - User-started foreground protection service using Usage Access and a user-approved overlay lock surface.
 - Failed-credential throttling and persistent lockout state shared by PIN, pattern and password.
