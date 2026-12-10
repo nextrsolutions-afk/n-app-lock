@@ -35,13 +35,15 @@ class PinRecoveryActivity : FragmentActivity() {
 
         val store = CredentialStore(AndroidKeystoreVault(this))
         val credentialConfigured = runCatching { store.hasCredential() }.getOrElse {
+            // Continue only to the Android system-authentication gate below.
+            // If the vault is genuinely inaccessible, the subsequent secure
+            // write will fail and the previous credential will remain untouched.
             Toast.makeText(
                 this,
-                "Saved credential storage could not be read. Recovery cannot continue safely: ${it.message ?: "storage error"}",
+                "Credential storage needs recovery. Verify your phone identity to continue.",
                 Toast.LENGTH_LONG
             ).show()
-            finish()
-            return
+            true
         }
         if (!credentialConfigured) {
             Toast.makeText(this, "No N APP LOCK credential is configured on this device.", Toast.LENGTH_LONG).show()
