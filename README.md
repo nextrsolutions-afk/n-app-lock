@@ -23,6 +23,7 @@ A standalone, privacy-first app-protection project for Android and iOS. The Andr
 - User-started foreground protection service using Usage Access and a user-approved overlay lock surface.
 - Failed-PIN throttling and persistent lockout state.
 - Screen-off clears temporary unlock state; screen-on/user-present restarts foreground probing.
+- Best-effort reboot recovery restarts protection after a normal device reboot when protection was explicitly enabled and all required permissions/PIN remain available.
 - Configurable post-unlock grace period: Until exit, 15, 30, or 60 seconds.
 - On-device security activity list for lock events and PIN success/failure, with a Clear action and a 100-event cap.
 - Permission and protection controls in the Settings overflow, not a third primary tab.
@@ -66,13 +67,12 @@ A successful Android workflow produces a debug APK artifact. A CI simulator buil
 
 ## Remaining engineering work
 
-1. Validate the opt-in biometric flow on physical devices and improve enrollment/availability diagnostics.
-2. Improve Android lifecycle/recovery behavior within modern foreground-service restrictions; do not assume boot auto-start is allowed.
-3. Expand automated tests for lockout persistence, history retention, and protection state transitions (unlock-timeout boundary tests are now included).
-4. Add an app-owned authentication/recovery flow only if it can be implemented without implying that it can intercept every iOS app launch; use Face ID only for local app access, not as a system-wide shield bypass.
-5. Add iOS DeviceActivity scheduling only where platform authorization and APIs support the use case.
-6. Verify current code on physical Android and iOS devices and document supported OEM/OS combinations.
-7. Produce signed release builds only after store entitlement, signing, privacy, and policy requirements are satisfied.
+1. Validate the opt-in biometric flow and reboot recovery on physical devices, including biometric enrollment and permission-revocation cases.
+2. Expand automated tests for lockout persistence, history retention, and protection state transitions (unlock-timeout boundary tests are included).
+3. Add an app-owned authentication/recovery flow on iOS only where it does not imply interception of every app launch; use Face ID/Touch ID for local app access, not as a system-wide shield bypass.
+4. Add iOS DeviceActivity scheduling only where platform authorization and APIs support the use case.
+5. Verify current code on physical Android and iOS devices and document supported OEM/OS combinations.
+6. Produce signed release builds only after store entitlement, signing, privacy, and policy requirements are satisfied.
 
 ## Build principles
 
