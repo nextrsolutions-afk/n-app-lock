@@ -30,6 +30,7 @@ A standalone, privacy-first app-protection project for Android and iOS. The Andr
 - App PIN confirmation is required before changing the protected-app list or stopping protection from inside N APP LOCK.
 - Repeated incorrect PIN confirmations for sensitive in-app controls are persistently throttled using the same escalating lockout schedule as the lock screen.
 - Automated Android unit tests and CI APK artifact generation.
+- Android release variant configured with R8 minification and resource shrinking; CI attempts both debug and minified release assembly.
 
 ### Android limitations
 
@@ -52,7 +53,7 @@ iOS does not allow an ordinary third-party app to intercept arbitrary app launch
 - No raw PIN or biometric templates are stored.
 - Android PIN verification uses Keystore-backed cryptography.
 - iOS app-selection tokens are kept local.
-- iOS protection can be explicitly enabled or disabled after Family Controls authorization.
+- iOS protection can be explicitly enabled or disabled after Family Controls authorization; changes are persisted to Keychain before the UI/shields change, and persistence errors are surfaced.
 - iOS stores a local, capped security activity history for authorization, protection toggles, and selection changes.
 - Security history stores event type, timestamp, and package identifier only; no PIN input or screen contents are logged.
 - Optional/high-risk capabilities remain disabled unless separately implemented and explicitly opted into.
@@ -65,7 +66,7 @@ CI is the source of truth for build/test status. Check the latest runs here:
 - [Android CI](https://github.com/nextrsolutions-afk/n-app-lock/actions/workflows/android-ci.yml)
 - [iOS CI](https://github.com/nextrsolutions-afk/n-app-lock/actions/workflows/ios-ci.yml)
 
-A successful Android workflow produces a debug APK artifact. A CI simulator build does not prove that all features work on a physical device. Before release, test app switching, lock timing, screen-off/on, permission revocation, reboot, lockout, and OEM battery behavior on supported Android devices; test authorization, selection, shields, and entitlement behavior on iOS devices.
+A successful Android workflow builds both debug and minified release variants and produces a debug APK artifact. A CI simulator build does not prove that all features work on a physical device. Before release, test app switching, lock timing, screen-off/on, permission revocation, reboot, lockout, and OEM battery behavior on supported Android devices; test authorization, selection, shields, and entitlement behavior on iOS devices.
 
 ## Remaining engineering work
 
