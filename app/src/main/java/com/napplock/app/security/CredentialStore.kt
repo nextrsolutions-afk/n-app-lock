@@ -87,7 +87,7 @@ class CredentialStore(
         val record = vault.read(STORAGE_KEY)
         if (record == null) {
             // Backward-compatible verification for installs created before v2.
-            return runCatching { PinCredentialStore(vault).verify(value) }.getOrDefault(false)
+            return PinCredentialStore(vault).verify(value)
         }
         try {
             if (record.size != RECORD_BYTES || record[0] != FORMAT_VERSION) return false
@@ -118,7 +118,7 @@ class CredentialStore(
     }
 
     fun validate(type: CredentialType, value: String): Boolean = when (type) {
-        CredentialType.PIN -> value.length in 4..6 && PinPolicy.validate(value).accepted
+        CredentialType.PIN -> value.length in 4..6 && value.all { it in '0'..'9' } && PinPolicy.validate(value).accepted
         CredentialType.PATTERN -> {
             val nodes = value.split("-")
             nodes.size in 4..9 && nodes.all { it.length == 1 && it[0] in '1'..'9' } &&
