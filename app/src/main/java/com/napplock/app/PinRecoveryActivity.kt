@@ -119,6 +119,9 @@ class PinRecoveryActivity : FragmentActivity() {
             hint = "Confirm new PIN"
             filters = arrayOf(android.text.InputFilter.LengthFilter(6))
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+            importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+            setFilterTouchesWhenObscured(true)
             setSingleLine(true)
         }
         content.addView(explanation, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
