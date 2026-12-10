@@ -72,7 +72,6 @@ class PinPolicyTest {
     fun unlockWindowRejectsInvalidDelay() {
         assertTrue(runCatching { UnlockWindowPolicy.expiresAt(0L, 301) }.isFailure)
     }
-}
 
     @Test
     fun rejectsSevenDigitPin() {
@@ -83,3 +82,4 @@ class PinPolicyTest {
     fun rejectsThreeDigitPin() {
         assertFalse(PinPolicy.validate("482").accepted)
     }
+}
