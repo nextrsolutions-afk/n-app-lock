@@ -291,6 +291,7 @@ class ProtectionService : Service() {
                     val node = rowIndex * 3 + column + 1
                     val cell = Button(this).apply {
                         text = node.toString()
+                        setFilterTouchesWhenObscured(true)
                         setOnClickListener {
                             if (node !in patternSequence && patternSequence.size < 9) {
                                 patternSequence.add(node)
@@ -306,6 +307,7 @@ class ProtectionService : Service() {
             }
             val clearPattern = Button(this).apply {
                 text = "Clear pattern"
+                setFilterTouchesWhenObscured(true)
                 setOnClickListener { patternSequence.clear(); patternText.text = "" }
             }
             patternGrid.addView(clearPattern, matchParams())
