@@ -358,6 +358,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     var checkingStop by remember { mutableStateOf(false) }
     var currentPin by remember { mutableStateOf("") }
     var credentialType by remember { mutableStateOf(CredentialType.PIN) }
+    var existingCredentialType by remember { mutableStateOf<CredentialType?>(null) }
     var currentNodes by remember { mutableStateOf<List<String>>(emptyList()) }
     var newNodes by remember { mutableStateOf<List<String>>(emptyList()) }
     var confirmNodes by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -474,7 +475,8 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                             credentialReadError = typeResult.exceptionOrNull()?.message ?: "Credential storage could not be read."
                             message = "Credential could not be safely opened. Use secure recovery instead."
                         } else {
-                            credentialType = typeResult.getOrNull() ?: CredentialType.PIN
+                            existingCredentialType = typeResult.getOrNull()
+                            credentialType = existingCredentialType ?: CredentialType.PIN
                             currentPin = ""; pin = ""; confirmPin = ""
                             currentNodes = emptyList(); newNodes = emptyList(); confirmNodes = emptyList()
                             message = null
@@ -581,10 +583,10 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (hasPin) {
-                        if (CredentialStore(AndroidKeystoreVault(context)).currentType() == CredentialType.PATTERN) {
+                        if (existingCredentialType == CredentialType.PATTERN) {
                             PatternEntry("Current pattern", currentNodes) { currentNodes = it; currentPin = it.joinToString("-") }
                         } else {
-                            OutlinedTextField(value = currentPin, onValueChange = { currentPin = it.take(64) }, label = { Text("Current ${CredentialStore(AndroidKeystoreVault(context)).currentType()?.label ?: "credential"}") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                            OutlinedTextField(value = currentPin, onValueChange = { currentPin = it.take(64) }, label = { Text("Current ${existingCredentialType?.label ?: "credential"}") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), visualTransformation = PasswordVisualTransformation(), singleLine = true)
                         }
                     }
                     Text("Choose credential type", color = Muted, fontSize = 12.sp)
@@ -653,6 +655,8 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                                 savingPin = false
                                 result.onSuccess {
                                     hasPin = true
+                                    existingCredentialType = credentialType
+                                    credentialReadError = null
                                     showPinDialog = false
                                     currentPin = ""
                                     pin = ""
