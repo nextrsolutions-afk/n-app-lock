@@ -29,6 +29,7 @@ class PinRecoveryActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
 
         val store = PinCredentialStore(AndroidKeystoreVault(this))
         if (!store.hasCredential()) {
@@ -100,16 +101,18 @@ class PinRecoveryActivity : FragmentActivity() {
             setPadding(48, 8, 48, 0)
         }
         val explanation = TextView(this).apply {
-            text = "Android verified your device identity. Create a new 6–12 digit N APP LOCK PIN."
+            text = "Android verified your device identity. Create a new 4–6 digit N APP LOCK PIN."
             gravity = Gravity.START
         }
         val newPin = EditText(this).apply {
             hint = "New PIN"
+            filters = arrayOf(android.text.InputFilter.LengthFilter(6))
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
             setSingleLine(true)
         }
         val confirmPin = EditText(this).apply {
             hint = "Confirm new PIN"
+            filters = arrayOf(android.text.InputFilter.LengthFilter(6))
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
             setSingleLine(true)
         }
