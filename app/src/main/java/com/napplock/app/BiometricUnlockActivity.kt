@@ -13,6 +13,7 @@ import java.util.concurrent.Executor
 class BiometricUnlockActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         val target = intent.getStringExtra(ProtectionService.EXTRA_TARGET_PACKAGE)
         if (target.isNullOrBlank()) {
             finish()
