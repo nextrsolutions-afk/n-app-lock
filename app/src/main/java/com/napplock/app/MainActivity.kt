@@ -499,7 +499,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                 OutlinedButton(onClick = { stopPin = ""; stopError = null; showStopAuth = true }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Rounded.Stop, null); Spacer(Modifier.width(8.dp)); Text("Stop protection")
                 }
-                Text("Protection uses a user-started foreground monitor, Usage Access and an approved overlay. Battery restrictions and some device manufacturers can affect reliability.", color = Muted, fontSize = 12.sp)
+                Text("Protection uses a foreground monitor, Usage Access and an approved overlay. PIN confirmation protects in-app shutdown and app-list changes. Android system Settings can still force-stop or uninstall ordinary apps; only fully managed Device Owner deployment can apply stronger device-wide restrictions.", color = Muted, fontSize = 12.sp)
                 message?.let { Text(it, color = Mint, fontSize = 12.sp) }
             }
         }
