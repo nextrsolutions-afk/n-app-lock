@@ -578,7 +578,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                             PatternEntry("Confirm pattern", confirmNodes) { confirmNodes = it; confirmPin = it.joinToString("-") }
                         }
                     }
-                    Text("PIN: 4–6 digits. Pattern: at least 4 different nodes on a 3×3 grid. Password: 8–64 characters with letters and numbers.", color = Muted, fontSize = 12.sp)
+                    Text("PIN: 4–6 digits; avoid repeated or sequential digits. Pattern: at least 4 different nodes on a 3×3 grid. Password: 8–64 characters with letters and numbers.", color = Muted, fontSize = 12.sp)
                     message?.let { Text(it, color = Color(0xFFFF7777), fontSize = 12.sp) }
                 }
             },
