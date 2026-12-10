@@ -22,6 +22,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.biometric.BiometricManager
 import com.napplock.app.apps.ForegroundAppProbe
 import com.napplock.app.apps.UsageAccess
 import com.napplock.app.security.AndroidKeystoreVault
@@ -229,8 +230,13 @@ class ProtectionService : Service() {
         }
         val biometricEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
             .getBoolean("biometric_unlock_enabled", false)
+        val biometricAvailable = runCatching {
+            BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
+                BiometricManager.BIOMETRIC_SUCCESS
+        }.getOrDefault(false)
+        val fingerprintFirst = biometricEnabled && biometricAvailable
         val subtitle = TextView(this).apply {
-            text = if (biometricEnabled) "Verify with your fingerprint first, or choose PIN instead."
+            text = if (fingerprintFirst) "Verify with your fingerprint first, or choose PIN instead."
                 else "Enter your N APP LOCK PIN to continue."
             textSize = 14f
             setTextColor(0xFFB8C2D8.toInt())
@@ -251,7 +257,7 @@ class ProtectionService : Service() {
         }
         val unlock = Button(this).apply {
             text = "Unlock app"
-            visibility = if (biometricEnabled) android.view.View.GONE else android.view.View.VISIBLE
+            visibility = if (fingerprintFirst) android.view.View.GONE else android.view.View.VISIBLE
             setOnClickListener {
                 if (PinLockoutPolicy.isBlocked(blockedUntil, System.currentTimeMillis())) {
                     error.text = "Too many attempts. Try again later."
@@ -303,7 +309,7 @@ class ProtectionService : Service() {
         }
         val biometric = Button(this).apply {
             text = "Unlock with fingerprint"
-            visibility = if (biometricEnabled) android.view.View.VISIBLE else android.view.View.GONE
+            visibility = if (fingerprintFirst) android.view.View.VISIBLE else android.view.View.GONE
             setOnClickListener {
                 val authIntent = Intent(this@ProtectionService, com.napplock.app.BiometricUnlockActivity::class.java)
                     .putExtra(EXTRA_TARGET_PACKAGE, target)
@@ -341,7 +347,7 @@ class ProtectionService : Service() {
             addView(error, matchParams())
             addView(unlock, matchParams())
             addView(recoveryHint, matchParams())
-            if (biometricEnabled) pin.visibility = android.view.View.GONE
+            if (fingerprintFirst) pin.visibility = android.view.View.GONE
         }
         lockView = panel
         val params = WindowManager.LayoutParams(
