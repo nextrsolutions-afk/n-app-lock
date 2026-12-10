@@ -301,9 +301,13 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
                                 val accepted = runCatching {
                                     CredentialStore(AndroidKeystoreVault(context)).verify(candidate)
                                 }.getOrDefault(false)
-                                if (accepted) PinConfirmationThrottle.recordSuccess(context)
-                                else PinConfirmationThrottle.recordFailure(context)
-                                accepted to 0L
+                                val remaining = if (accepted) {
+                                    PinConfirmationThrottle.recordSuccess(context)
+                                    0L
+                                } else {
+                                    PinConfirmationThrottle.recordFailure(context)
+                                }
+                                accepted to remaining
                             }
                         }
                         checkingAuth = false
@@ -693,9 +697,13 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                             if (wait > 0L) false to wait
                             else {
                                 val accepted = runCatching { CredentialStore(AndroidKeystoreVault(context)).verify(candidate) }.getOrDefault(false)
-                                if (accepted) PinConfirmationThrottle.recordSuccess(context)
-                                else PinConfirmationThrottle.recordFailure(context)
-                                accepted to 0L
+                                val remaining = if (accepted) {
+                                    PinConfirmationThrottle.recordSuccess(context)
+                                    0L
+                                } else {
+                                    PinConfirmationThrottle.recordFailure(context)
+                                }
+                                accepted to remaining
                             }
                         }
                         checkingStop = false
