@@ -249,7 +249,7 @@ class ProtectionService : Service() {
         val unlock = Button(this).apply {
             text = "Unlock app"
             setOnClickListener {
-                if (System.currentTimeMillis() < blockedUntil) {
+                if (PinLockoutPolicy.isBlocked(blockedUntil, System.currentTimeMillis())) {
                     error.text = "Too many attempts. Try again later."
                     return@setOnClickListener
                 }
@@ -275,14 +275,9 @@ class ProtectionService : Service() {
                         } else {
                             SecurityHistory.record(this@ProtectionService, "Incorrect PIN", target)
                             failedAttempts = (failedAttempts + 1).coerceAtMost(100)
-                            if (failedAttempts % 5 == 0) {
-                                val lockoutMs = when {
-                                    failedAttempts >= 20 -> 60 * 60_000L
-                                    failedAttempts >= 15 -> 30 * 60_000L
-                                    failedAttempts >= 10 -> 5 * 60_000L
-                                    else -> 30_000L
-                                }
-                                blockedUntil = System.currentTimeMillis() + lockoutMs
+                            val lockoutMs = PinLockoutPolicy.durationMillis(failedAttempts)
+                            if (lockoutMs > 0L) {
+                                blockedUntil = PinLockoutPolicy.deadline(System.currentTimeMillis(), failedAttempts)
                                 securityPrefs.edit()
                                     .putInt("failed_attempts", failedAttempts)
                                     .putLong("blocked_until", blockedUntil)
