@@ -19,18 +19,19 @@ A standalone, privacy-first app-protection project for Android and iOS. The Andr
 - My Apps separates Locked Apps and Unlocked Apps, with launcher-visible app discovery, app icons, and System/User filters.
 - PIN setup and verification using an Android Keystore-backed key and PBKDF2-HMAC-SHA256 verifier. Raw PIN values are not persisted.
 - PIN recovery gated by Android strong biometric or device credential.
-- Optional Android lock-screen biometric unlock using AndroidX BiometricPrompt; it is OFF by default and the app PIN remains available.
+- Optional Android lock-screen biometric unlock using AndroidX BiometricPrompt; when enabled, the lock screen presents fingerprint/strong-biometric as the primary method and hides the PIN field until the user chooses “Use app PIN instead”. It is OFF by default and the app PIN remains available.
 - User-started foreground protection service using Usage Access and a user-approved overlay lock surface.
 - Failed-PIN throttling and persistent lockout state.
 - Screen-off clears temporary unlock state; screen-on/user-present restarts foreground probing.
 - Configurable post-unlock grace period: Until exit, 15, 30, or 60 seconds.
 - On-device security activity list for lock events and PIN success/failure, with a Clear action and a 100-event cap.
 - Permission and protection controls in the Settings overflow, not a third primary tab.
+- App PIN confirmation is required before changing the protected-app list or stopping protection from inside N APP LOCK.
 - Automated Android unit tests and CI APK artifact generation.
 
 ### Android limitations
 
-This is best-effort protection, not a system-level launch interceptor. Usage Access, overlay permission, background execution limits, multi-window behavior, and manufacturer battery policies affect reliability. The initial app inventory includes launcher-visible apps only; it is not a complete list of every installed package. The user must start protection and grant the required special access. No Device Admin or Device Owner mode is enabled. No camera-based intruder capture is implemented.
+This is best-effort protection, not a system-level launch interceptor. Usage Access, overlay permission, background execution limits, multi-window behavior, and manufacturer battery policies affect reliability. An ordinary Android app cannot reliably prevent a user or OS settings screen from force-stopping or uninstalling it; PIN confirmation protects in-app controls, but is not a force-stop/uninstall barrier. The initial app inventory includes launcher-visible apps only; it is not a complete list of every installed package. The user must start protection and grant the required special access. No Device Admin or Device Owner mode is enabled. No camera-based intruder capture is implemented.
 
 ## Implemented iOS foundation
 
