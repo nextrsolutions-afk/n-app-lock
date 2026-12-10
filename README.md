@@ -41,7 +41,7 @@ This is best-effort protection, not a system-level launch interceptor. Usage Acc
 
 ### iOS limitations and remaining work
 
-iOS does not allow an ordinary third-party app to intercept arbitrary app launches or enumerate all installed apps. Protection uses Apple's Screen Time authorization and shield model. The iOS client is a foundation, not a complete feature-parity app: standalone PIN/Face ID unlock, activity history, scheduling, and richer recovery/settings flows remain to be implemented. Distribution requires the appropriate Apple Family Controls entitlement and signing configuration. CI simulator builds do not constitute a signed App Store IPA or device-level validation.
+iOS does not allow an ordinary third-party app to intercept arbitrary app launches or enumerate all installed apps. Protection uses Apple's Screen Time authorization and shield model. The iOS client is a foundation, not a complete feature-parity app: standalone PIN/Face ID unlock, scheduling, and richer recovery/settings flows remain to be implemented. The current iOS activity history is informational; it is not an authentication or tamper-proof audit log. Distribution requires the appropriate Apple Family Controls entitlement and signing configuration. CI simulator builds do not constitute a signed App Store IPA or device-level validation.
 
 ## Security and privacy
 
@@ -68,7 +68,7 @@ A successful Android workflow produces a debug APK artifact. A CI simulator buil
 1. Validate the opt-in biometric flow on physical devices and improve enrollment/availability diagnostics.
 2. Improve Android lifecycle/recovery behavior within modern foreground-service restrictions; do not assume boot auto-start is allowed.
 3. Expand automated tests for lockout persistence, history retention, and protection state transitions (unlock-timeout boundary tests are now included).
-4. Add iOS authentication/recovery flows only where Apple's APIs support the intended use case (iOS activity and basic protection settings are now implemented).
+4. Add an app-owned authentication/recovery flow only if it can be implemented without implying that it can intercept every iOS app launch; use Face ID only for local app access, not as a system-wide shield bypass.
 5. Add iOS DeviceActivity scheduling only where platform authorization and APIs support the use case.
 6. Verify current code on physical Android and iOS devices and document supported OEM/OS combinations.
 7. Produce signed release builds only after store entitlement, signing, privacy, and policy requirements are satisfied.
