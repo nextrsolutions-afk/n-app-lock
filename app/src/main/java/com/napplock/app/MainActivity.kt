@@ -279,7 +279,7 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
                     OutlinedTextField(
                         value = authPin,
                         onValueChange = { authPin = it.take(64) },
-                        label = { Text("App PIN") },
+                        label = { Text("App credential (PIN, pattern sequence, or password)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true
@@ -319,7 +319,7 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
                             authError = if (remaining > 0L) {
                                 "Too many attempts. Try again in ${(remaining / 60_000L).coerceAtLeast(1)} minute(s)."
                             } else {
-                                "Incorrect PIN. No security settings were changed."
+                                "Incorrect credential. No security settings were changed."
                             }
                         }
                     }
@@ -405,7 +405,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                     TextButton(onClick = { refreshHealth() }) { Text("Refresh") }
                 }
                 HealthLine("Protected apps", if (selectedCount > 0) "$selectedCount selected" else "None selected", selectedCount > 0)
-                HealthLine("Secure PIN", if (hasPin) "Configured" else "Not configured", hasPin)
+                HealthLine("Secure credential", if (hasPin) "Configured" else "Not configured", hasPin)
                 HealthLine("Usage Access", if (granted) "Granted" else "Required", granted)
                 HealthLine("Overlay permission", if (overlayGranted) "Granted" else "Required", overlayGranted)
                 HealthLine("Protection notification", if (notificationsGranted) "Enabled" else "Permission required", notificationsGranted)
@@ -440,13 +440,13 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                         }
                     }
                 }
-                Text("Stored only on this device. PIN values are never recorded.", color = Muted, fontSize = 10.sp)
+                Text("Stored only on this device. Credential values are never recorded.", color = Muted, fontSize = 10.sp)
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("1. Secure credential", color = Color.White, fontWeight = FontWeight.Bold)
-                Text(if (hasPin) "A secure PIN is saved on this device." else "Create a 4–6 digit PIN before enabling protection.", color = Muted)
+                Text(if (hasPin) "A secure credential is saved on this device." else "Create a PIN, pattern or password before enabling protection.", color = Muted)
                 Button(onClick = { credentialType = CredentialStore(AndroidKeystoreVault(context)).currentType() ?: CredentialType.PIN; showPinDialog = true }) { Text(if (hasPin) "Change credential" else "Create credential") }
                 if (hasPin) {
                     OutlinedButton(
@@ -472,13 +472,13 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                         settingsPrefs.edit().putBoolean("biometric_unlock_enabled", it).apply()
                     })
                 }
-                Text("If biometric authentication is unavailable or cancelled, use your app PIN.", color = Muted, fontSize = 11.sp)
+                Text("If biometric authentication is unavailable or cancelled, use your app credential.", color = Muted, fontSize = 11.sp)
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("3. Automatic re-lock", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("Choose how long an app stays unlocked after the correct PIN. Screen-off always locks again.", color = Muted, fontSize = 12.sp)
+                Text("Choose how long an app stays unlocked after the correct credential. Screen-off always locks again.", color = Muted, fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(0, 15, 30, 60).forEach { seconds ->
                         FilterChip(
@@ -514,7 +514,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                         hasPin = CredentialStore(AndroidKeystoreVault(context)).hasCredential()
                         when {
                             selectedCount == 0 -> message = "Choose at least one app in My apps first."
-                            !hasPin -> message = "Create your secure PIN first."
+                            !hasPin -> message = "Create your secure credential first."
                             !granted -> message = "Grant Usage Access first."
                             !overlayGranted -> message = "Allow Display over other apps first."
                             else -> {
@@ -602,7 +602,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                                                 val remaining = PinConfirmationThrottle.recordFailure(context)
                                                 throw IllegalArgumentException(
                                                     if (remaining > 0L) "Too many attempts. Try again in ${(remaining / 60_000L).coerceAtLeast(1)} minute(s)."
-                                                    else "Current PIN is incorrect."
+                                                    else "Current credential is incorrect."
                                                 )
                                             }
                                             PinConfirmationThrottle.recordSuccess(context)
@@ -668,7 +668,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                             stopError = if (remaining > 0L) {
                                 "Too many attempts. Try again in ${(remaining / 60_000L).coerceAtLeast(1)} minute(s). Protection remains active."
                             } else {
-                                "Incorrect PIN. Protection remains active."
+                                "Incorrect credential. Protection remains active."
                             }
                         }
                     }
