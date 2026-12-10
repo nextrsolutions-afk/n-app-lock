@@ -318,10 +318,10 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
                             authPin = ""
                         } else {
                             authPin = ""
-                            authError = if (remaining > 0L) {
-                                "Too many attempts. Try again in ${(remaining / 60_000L).coerceAtLeast(1)} minute(s)."
-                            } else {
-                                "Incorrect credential. No security settings were changed."
+                            authError = when {
+                                remaining < 0L -> "Security lockout state could not be saved. No security settings were changed."
+                                remaining > 0L -> "Too many attempts. Try again in ${(remaining / 60_000L).coerceAtLeast(1)} minute(s)."
+                                else -> "Incorrect credential. No security settings were changed."
                             }
                         }
                     }
@@ -634,8 +634,11 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                                             if (!store.verify(previous)) {
                                                 val remaining = PinConfirmationThrottle.recordFailure(context)
                                                 throw IllegalArgumentException(
-                                                    if (remaining > 0L) "Too many attempts. Try again in ${(remaining / 60_000L).coerceAtLeast(1)} minute(s)."
-                                                    else "Current credential is incorrect."
+                                                    when {
+                                                        remaining < 0L -> "Security lockout state could not be saved. Credential was not changed."
+                                                        remaining > 0L -> "Too many attempts. Try again in ${(remaining / 60_000L).coerceAtLeast(1)} minute(s)."
+                                                        else -> "Current credential is incorrect."
+                                                    }
                                                 )
                                             }
                                             PinConfirmationThrottle.recordSuccess(context)
@@ -705,10 +708,10 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                             stopPin = ""
                         } else {
                             stopPin = ""
-                            stopError = if (remaining > 0L) {
-                                "Too many attempts. Try again in ${(remaining / 60_000L).coerceAtLeast(1)} minute(s). Protection remains active."
-                            } else {
-                                "Incorrect credential. Protection remains active."
+                            stopError = when {
+                                remaining < 0L -> "Security lockout state could not be saved. Protection remains active."
+                                remaining > 0L -> "Too many attempts. Try again in ${(remaining / 60_000L).coerceAtLeast(1)} minute(s). Protection remains active."
+                                else -> "Incorrect credential. Protection remains active."
                             }
                         }
                     }
