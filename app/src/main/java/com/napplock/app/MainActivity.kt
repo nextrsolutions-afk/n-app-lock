@@ -357,6 +357,9 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var selectedCount by remember { mutableIntStateOf(context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0) }
     var serviceRunning by remember { mutableStateOf(false) }
+    var bootRecoveryNeedsAttention by remember {
+        mutableStateOf(settingsPrefs.getBoolean("boot_recovery_needs_attention", false))
+    }
     fun refreshHealth() {
         granted = UsageAccess.isGranted(context)
         overlayGranted = Settings.canDrawOverlays(context)
@@ -364,6 +367,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         hasPin = PinCredentialStore(AndroidKeystoreVault(context)).hasCredential()
         selectedCount = context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0
         historyEntries = SecurityHistory.recent(context, 8)
+        bootRecoveryNeedsAttention = settingsPrefs.getBoolean("boot_recovery_needs_attention", false)
         val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
         serviceRunning = activityManager.getRunningServices(100).orEmpty().any { it.service.className == ProtectionService::class.java.name }
     }
@@ -394,6 +398,9 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                 HealthLine("Overlay permission", if (overlayGranted) "Granted" else "Required", overlayGranted)
                 HealthLine("Protection notification", if (notificationsGranted) "Enabled" else "Permission required", notificationsGranted)
                 HealthLine("Protection service", if (serviceRunning) "Running" else "Not running", serviceRunning)
+                if (bootRecoveryNeedsAttention) {
+                    Text("Reboot recovery needs attention. Open N APP LOCK and re-enable protection after checking Usage Access and overlay permission.", color = Color(0xFFFFC36B), fontSize = 12.sp)
+                }
                 Text("Local diagnostics only. Battery controls and manufacturer restrictions can still interrupt monitoring.", color = Muted, fontSize = 11.sp)
             }
         }
