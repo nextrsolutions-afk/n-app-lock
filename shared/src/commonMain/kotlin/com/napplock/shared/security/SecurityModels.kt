@@ -38,8 +38,8 @@ data class PinValidation(
 
 object PinPolicy {
     fun validate(pin: String): PinValidation {
-        if (pin.length !in 6..12) {
-            return PinValidation(false, "PIN must contain 6 to 12 digits.")
+        if (pin.length !in 4..6) {
+            return PinValidation(false, "PIN must contain 4 to 6 digits.")
         }
         if (pin.any { it !in '0'..'9' }) {
             return PinValidation(false, "PIN can contain digits only.")
@@ -47,12 +47,8 @@ object PinPolicy {
         if (pin.all { it == pin.first() }) {
             return PinValidation(false, "Choose a PIN that is not made of one repeated digit.")
         }
-        val ascending = pin.windowed(6).any { window ->
-            window.zipWithNext().all { (a, b) -> b.code == a.code + 1 }
-        }
-        val descending = pin.windowed(6).any { window ->
-            window.zipWithNext().all { (a, b) -> b.code == a.code - 1 }
-        }
+        val ascending = pin.length >= 4 && pin.zipWithNext().all { (a, b) -> b.code == a.code + 1 }
+        val descending = pin.length >= 4 && pin.zipWithNext().all { (a, b) -> b.code == a.code - 1 }
         if (ascending || descending) {
             return PinValidation(false, "Avoid predictable sequential PINs.")
         }
