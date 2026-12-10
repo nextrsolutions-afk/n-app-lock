@@ -320,7 +320,7 @@ class ProtectionService : Service() {
         }
         val pinFallback = Button(this).apply {
             text = "Use app PIN instead"
-            visibility = if (biometricEnabled) android.view.View.VISIBLE else android.view.View.GONE
+            visibility = if (fingerprintFirst) android.view.View.VISIBLE else android.view.View.GONE
             setOnClickListener {
                 pin.visibility = android.view.View.VISIBLE
                 unlock.visibility = android.view.View.VISIBLE
