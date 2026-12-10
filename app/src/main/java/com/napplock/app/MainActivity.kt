@@ -340,7 +340,13 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     var granted by remember { mutableStateOf(UsageAccess.isGranted(context)) }
     var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
     var notificationsGranted by remember { mutableStateOf(Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) }
-    var hasPin by remember { mutableStateOf(CredentialStore(AndroidKeystoreVault(context)).hasCredential()) }
+    var credentialReadError by remember { mutableStateOf<String?>(null) }
+    var hasPin by remember {
+        mutableStateOf(runCatching { CredentialStore(AndroidKeystoreVault(context)).hasCredential() }.getOrElse {
+            credentialReadError = it.message ?: "Credential storage could not be read."
+            false
+        })
+    }
     var showPinDialog by remember { mutableStateOf(false) }
     var showStopAuth by remember { mutableStateOf(false) }
     var stopPin by remember { mutableStateOf("") }
@@ -378,7 +384,9 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         granted = UsageAccess.isGranted(context)
         overlayGranted = Settings.canDrawOverlays(context)
         notificationsGranted = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        hasPin = CredentialStore(AndroidKeystoreVault(context)).hasCredential()
+        val credentialStatus = runCatching { CredentialStore(AndroidKeystoreVault(context)).hasCredential() }
+        hasPin = credentialStatus.getOrDefault(false)
+        credentialReadError = credentialStatus.exceptionOrNull()?.message
         selectedCount = context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0
         historyEntries = SecurityHistory.recent(context, 8)
         bootRecoveryNeedsAttention = settingsPrefs.getBoolean("boot_recovery_needs_attention", false)
@@ -407,7 +415,12 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                     TextButton(onClick = { refreshHealth() }) { Text("Refresh") }
                 }
                 HealthLine("Protected apps", if (selectedCount > 0) "$selectedCount selected" else "None selected", selectedCount > 0)
-                HealthLine("Secure credential", if (hasPin) "Configured" else "Not configured", hasPin)
+                HealthLine("Secure credential", when {
+                    credentialReadError != null -> "Storage error"
+                    hasPin -> "Configured"
+                    else -> "Not configured"
+                }, hasPin && credentialReadError == null)
+                credentialReadError?.let { Text("Credential storage error: $it. Protection setup is blocked until secure recovery succeeds.", color = Color(0xFFFF7777), fontSize = 12.sp) }
                 HealthLine("Usage Access", if (granted) "Granted" else "Required", granted)
                 HealthLine("Overlay permission", if (overlayGranted) "Granted" else "Required", overlayGranted)
                 HealthLine("Protection notification", if (notificationsGranted) "Enabled" else "Permission required", notificationsGranted)
@@ -448,15 +461,31 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("1. Secure credential", color = Color.White, fontWeight = FontWeight.Bold)
-                Text(if (hasPin) "A secure credential is saved on this device." else "Create a PIN, pattern or password before enabling protection.", color = Muted)
-                Button(onClick = {
-                    credentialType = CredentialStore(AndroidKeystoreVault(context)).currentType() ?: CredentialType.PIN
-                    currentPin = ""; pin = ""; confirmPin = ""
-                    currentNodes = emptyList(); newNodes = emptyList(); confirmNodes = emptyList()
-                    message = null
-                    showPinDialog = true
-                }) { Text(if (hasPin) "Change credential" else "Create credential") }
-                if (hasPin) {
+                Text(
+                    when {
+                        credentialReadError != null -> "Saved credential data could not be read. Editing is blocked; use secure phone authentication to recover it."
+                        hasPin -> "A secure credential is saved on this device."
+                        else -> "Create a PIN, pattern or password before enabling protection."
+                    },
+                    color = Muted
+                )
+                Button(
+                    enabled = credentialReadError == null,
+                    onClick = {
+                        val typeResult = runCatching { CredentialStore(AndroidKeystoreVault(context)).currentType() }
+                        if (typeResult.isFailure) {
+                            credentialReadError = typeResult.exceptionOrNull()?.message ?: "Credential storage could not be read."
+                            message = "Credential could not be safely opened. Use secure recovery instead."
+                        } else {
+                            credentialType = typeResult.getOrNull() ?: CredentialType.PIN
+                            currentPin = ""; pin = ""; confirmPin = ""
+                            currentNodes = emptyList(); newNodes = emptyList(); confirmNodes = emptyList()
+                            message = null
+                            showPinDialog = true
+                        }
+                    }
+                ) { Text(if (hasPin) "Change credential" else "Create credential") }
+                if (hasPin || credentialReadError != null) {
                     OutlinedButton(
                         onClick = {
                             context.startActivity(Intent(context, PinRecoveryActivity::class.java))
@@ -519,8 +548,11 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                     onClick = {
                         granted = UsageAccess.isGranted(context)
                         overlayGranted = Settings.canDrawOverlays(context)
-                        hasPin = CredentialStore(AndroidKeystoreVault(context)).hasCredential()
+                        val credentialStatus = runCatching { CredentialStore(AndroidKeystoreVault(context)).hasCredential() }
+                        hasPin = credentialStatus.getOrDefault(false)
+                        credentialReadError = credentialStatus.exceptionOrNull()?.message
                         when {
+                            credentialReadError != null -> message = "Saved credential storage is unavailable. Use secure recovery before enabling protection."
                             selectedCount == 0 -> message = "Choose at least one app in My apps first."
                             !hasPin -> message = "Create your secure credential first."
                             !granted -> message = "Grant Usage Access first."
