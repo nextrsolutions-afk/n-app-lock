@@ -279,7 +279,7 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
                     OutlinedTextField(
                         value = authPin,
                         onValueChange = { authPin = it.take(64) },
-                        label = { Text("App credential (PIN, pattern sequence, or password)") },
+                        label = { Text("App credential (PIN, pattern like 1-5-9-6, or password)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true
@@ -636,7 +636,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Enter your app credential to stop N APP LOCK protection. This prevents an ordinary in-app tap from disabling all locks.")
-                    OutlinedTextField(value = stopPin, onValueChange = { stopPin = it.take(64) }, label = { Text("App credential (PIN, pattern sequence, or password)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                    OutlinedTextField(value = stopPin, onValueChange = { stopPin = it.take(64) }, label = { Text("App credential (PIN, pattern like 1-5-9-6, or password)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), visualTransformation = PasswordVisualTransformation(), singleLine = true)
                     stopError?.let { Text(it, color = Color(0xFFFF7777)) }
                 }
             },
