@@ -278,7 +278,7 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
                     Text("Enter your N APP LOCK credential to change the protected-app list.")
                     OutlinedTextField(
                         value = authPin,
-                        onValueChange = { authPin = it.filter(Char::isDigit).take(6) },
+                        onValueChange = { authPin = it.take(64) },
                         label = { Text("App PIN") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         visualTransformation = PasswordVisualTransformation(),
@@ -445,7 +445,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         }
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("1. Secure PIN", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("1. Secure credential", color = Color.White, fontWeight = FontWeight.Bold)
                 Text(if (hasPin) "A secure PIN is saved on this device." else "Create a 4–6 digit PIN before enabling protection.", color = Muted)
                 Button(onClick = { credentialType = CredentialStore(AndroidKeystoreVault(context)).currentType() ?: CredentialType.PIN; showPinDialog = true }) { Text(if (hasPin) "Change credential" else "Create credential") }
                 if (hasPin) {
@@ -454,8 +454,8 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                             context.startActivity(Intent(context, PinRecoveryActivity::class.java))
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Forgot PIN? Recover with phone security") }
-                    Text("Use your Android screen lock or supported fingerprint to verify before setting a new app PIN.", color = Muted, fontSize = 11.sp)
+                    ) { Text("Forgot credential? Recover with phone security") }
+                    Text("Use your Android screen lock or supported biometric to reset your app credential to a new PIN.", color = Muted, fontSize = 11.sp)
                 }
             }
         }
@@ -636,7 +636,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Enter your app credential to stop N APP LOCK protection. This prevents an ordinary in-app tap from disabling all locks.")
-                    OutlinedTextField(value = stopPin, onValueChange = { stopPin = it.filter(Char::isDigit).take(6) }, label = { Text("App PIN") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                    OutlinedTextField(value = stopPin, onValueChange = { stopPin = it.take(64) }, label = { Text("App credential (PIN, pattern sequence, or password)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), visualTransformation = PasswordVisualTransformation(), singleLine = true)
                     stopError?.let { Text(it, color = Color(0xFFFF7777)) }
                 }
             },
