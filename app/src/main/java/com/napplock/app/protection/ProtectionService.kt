@@ -270,6 +270,7 @@ class ProtectionService : Service() {
             imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
             gravity = Gravity.CENTER
         }
+        credentialInput.visibility = if (credentialType == CredentialType.PATTERN) android.view.View.GONE else android.view.View.VISIBLE
         val patternSequence = mutableListOf<Int>()
         val patternText = TextView(this).apply {
             text = ""
@@ -360,7 +361,7 @@ class ProtectionService : Service() {
                                 }
                             } else {
                                 securityPrefs.edit().putInt("failed_attempts", failedAttempts).commit()
-                                error.text = "Incorrect PIN. ${5 - (failedAttempts % 5)} attempts until temporary lockout."
+                                error.text = "Incorrect credential. ${5 - (failedAttempts % 5)} attempts until temporary lockout."
                             }
                         }
                     }
@@ -375,11 +376,11 @@ class ProtectionService : Service() {
                     .putExtra(EXTRA_TARGET_PACKAGE, target)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
                 runCatching { startActivity(authIntent) }
-                    .onFailure { error.text = "Could not open biometric authentication. Use your PIN." }
+                    .onFailure { error.text = "Could not open biometric authentication. Use your app credential." }
             }
         }
         val pinFallback = Button(this).apply {
-            text = "Use app PIN instead"
+            text = "Use app credential instead"
             visibility = if (fingerprintFirst) android.view.View.VISIBLE else android.view.View.GONE
             setOnClickListener {
                 credentialInput.visibility = if (credentialType == CredentialType.PATTERN) android.view.View.GONE else android.view.View.VISIBLE\n                patternGrid.visibility = if (credentialType == CredentialType.PATTERN) android.view.View.VISIBLE else android.view.View.GONE\n                patternText.visibility = if (credentialType == CredentialType.PATTERN) android.view.View.VISIBLE else android.view.View.GONE
