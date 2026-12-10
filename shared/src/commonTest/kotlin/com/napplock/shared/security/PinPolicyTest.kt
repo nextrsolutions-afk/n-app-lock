@@ -11,8 +11,8 @@ class PinPolicyTest {
     }
 
     @Test
-    fun rejectsTooShortPin() {
-        assertFalse(PinPolicy.validate("1234").accepted)
+    fun acceptsFourDigitPin() {
+        assertTrue(PinPolicy.validate("4826").accepted)
     }
 
     @Test
@@ -73,3 +73,13 @@ class PinPolicyTest {
         assertTrue(runCatching { UnlockWindowPolicy.expiresAt(0L, 301) }.isFailure)
     }
 }
+
+    @Test
+    fun rejectsSevenDigitPin() {
+        assertFalse(PinPolicy.validate("8042917").accepted)
+    }
+
+    @Test
+    fun rejectsThreeDigitPin() {
+        assertFalse(PinPolicy.validate("482").accepted)
+    }
