@@ -35,4 +35,10 @@ object PinConfirmationThrottle {
                 .edit().putInt(ATTEMPTS, 0).putLong(BLOCKED_UNTIL, 0L).commit()
         }
     }
+
+    /** Clear control-action throttling only after the user completes secure recovery. */
+    fun resetAfterRecovery(context: Context): Boolean = synchronized(lock) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putInt(ATTEMPTS, 0).putLong(BLOCKED_UNTIL, 0L).commit()
+    }
 }
