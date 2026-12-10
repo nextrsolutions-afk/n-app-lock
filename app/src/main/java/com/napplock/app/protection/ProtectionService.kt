@@ -396,7 +396,7 @@ class ProtectionService : Service() {
             }
         }
         val recoveryHint = TextView(this).apply {
-            text = "Forgot your PIN? Open N APP LOCK from your launcher, then choose Settings > Forgot PIN."
+            text = "Forgot your credential? Open N APP LOCK from your launcher, then choose Settings > Recover credential."
             textSize = 12f
             setTextColor(0xFFB8C2D8.toInt())
             gravity = Gravity.CENTER
