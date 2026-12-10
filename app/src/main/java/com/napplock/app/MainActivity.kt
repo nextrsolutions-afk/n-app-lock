@@ -550,8 +550,19 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                                 val result = withContext(Dispatchers.IO) {
                                     runCatching {
                                         val store = PinCredentialStore(AndroidKeystoreVault(context))
-                                        if (changingExistingPin && !store.verify(previous)) {
-                                            throw IllegalArgumentException("Current PIN is incorrect.")
+                                        if (changingExistingPin) {
+                                            val wait = PinConfirmationThrottle.remainingLockoutMillis(context)
+                                            if (wait > 0L) {
+                                                throw IllegalArgumentException("Too many attempts. Try again in ${(wait / 60_000L).coerceAtLeast(1)} minute(s).")
+                                            }
+                                            if (!store.verify(previous)) {
+                                                val remaining = PinConfirmationThrottle.recordFailure(context)
+                                                throw IllegalArgumentException(
+                                                    if (remaining > 0L) "Too many attempts. Try again in ${(remaining / 60_000L).coerceAtLeast(1)} minute(s)."
+                                                    else "Current PIN is incorrect."
+                                                )
+                                            }
+                                            PinConfirmationThrottle.recordSuccess(context)
                                         }
                                         store.create(candidate)
                                     }
