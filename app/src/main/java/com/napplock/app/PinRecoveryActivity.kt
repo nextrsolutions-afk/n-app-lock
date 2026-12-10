@@ -14,7 +14,8 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import com.napplock.app.security.AndroidKeystoreVault
-import com.napplock.app.security.PinCredentialStore
+import com.napplock.app.security.CredentialStore
+import com.napplock.app.security.CredentialType
 import com.napplock.app.protection.ProtectionService
 import java.util.concurrent.Executor
 
@@ -31,7 +32,7 @@ class PinRecoveryActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
 
-        val store = PinCredentialStore(AndroidKeystoreVault(this))
+        val store = CredentialStore(AndroidKeystoreVault(this))
         if (!store.hasCredential()) {
             Toast.makeText(this, "No app PIN is configured on this device.", Toast.LENGTH_LONG).show()
             finish()
@@ -101,7 +102,7 @@ class PinRecoveryActivity : FragmentActivity() {
             setPadding(48, 8, 48, 0)
         }
         val explanation = TextView(this).apply {
-            text = "Android verified your device identity. Create a new 4–6 digit N APP LOCK PIN."
+            text = "Android verified your device identity. Create a new 4–6 digit N APP LOCK PIN (recovery resets other credential types to PIN)."
             gravity = Gravity.START
         }
         val newPin = EditText(this).apply {
@@ -140,11 +141,11 @@ class PinRecoveryActivity : FragmentActivity() {
                     return@setOnClickListener
                 }
                 val result = runCatching {
-                    PinCredentialStore(AndroidKeystoreVault(this)).create(candidate)
+                    PinCredentialStore(AndroidKeystoreVault(this)).create(CredentialType.PIN, candidate)
                     ProtectionService.resetAttempts(this)
                 }
                 result.onSuccess {
-                    Toast.makeText(this, "Your N APP LOCK PIN has been reset.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "Your N APP LOCK credential has been reset to a PIN.", Toast.LENGTH_LONG).show()
                     dialog.dismiss()
                     finish()
                 }.onFailure {
