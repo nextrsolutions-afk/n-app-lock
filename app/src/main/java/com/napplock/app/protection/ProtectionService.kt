@@ -279,6 +279,13 @@ class ProtectionService : Service() {
         }
         credentialInput.visibility = if (credentialType == CredentialType.PATTERN) android.view.View.GONE else android.view.View.VISIBLE
         val patternSequence = mutableListOf<Int>()
+        val patternText = TextView(this).apply {
+            text = ""
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            visibility = if (credentialType == CredentialType.PATTERN && !credentialUnavailable) android.view.View.VISIBLE else android.view.View.GONE
+        }
         val patternInputView = PatternInputView(this).apply {
             visibility = if (credentialType == CredentialType.PATTERN && !credentialUnavailable) android.view.View.VISIBLE else android.view.View.GONE
             onPatternComplete = { nodes ->
@@ -286,13 +293,6 @@ class ProtectionService : Service() {
                 patternSequence.addAll(nodes)
                 patternText.text = if (nodes.isEmpty()) "" else "● ".repeat(nodes.size).trim()
             }
-        }
-        val patternText = TextView(this).apply {
-            text = ""
-            textSize = 16f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            visibility = if (credentialType == CredentialType.PATTERN && !credentialUnavailable) android.view.View.VISIBLE else android.view.View.GONE
         }
         val patternGrid = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
