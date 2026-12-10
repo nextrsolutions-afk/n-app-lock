@@ -34,7 +34,16 @@ class PinRecoveryActivity : FragmentActivity() {
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
 
         val store = CredentialStore(AndroidKeystoreVault(this))
-        if (!store.hasCredential()) {
+        val credentialConfigured = runCatching { store.hasCredential() }.getOrElse {
+            Toast.makeText(
+                this,
+                "Saved credential storage could not be read. Recovery cannot continue safely: ${it.message ?: "storage error"}",
+                Toast.LENGTH_LONG
+            ).show()
+            finish()
+            return
+        }
+        if (!credentialConfigured) {
             Toast.makeText(this, "No N APP LOCK credential is configured on this device.", Toast.LENGTH_LONG).show()
             finish()
             return
@@ -71,7 +80,7 @@ class PinRecoveryActivity : FragmentActivity() {
         })
 
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Recover N APP LOCK PIN")
+            .setTitle("Recover N APP LOCK credential")
             .setSubtitle("Verify with your phone's screen lock or a strong biometric")
             .setAllowedAuthenticators(authenticators)
             .build()
@@ -103,7 +112,7 @@ class PinRecoveryActivity : FragmentActivity() {
             setPadding(48, 8, 48, 0)
         }
         val explanation = TextView(this).apply {
-            text = "Android verified your device identity. Create a new 4–6 digit N APP LOCK PIN (recovery resets other credential types to PIN)."
+            text = "Android verified your device identity. Create a new 4–6 digit N APP LOCK PIN. Recovery changes any previous PIN, pattern, or password to this new PIN."
             gravity = Gravity.START
         }
         val newPin = EditText(this).apply {
@@ -145,20 +154,23 @@ class PinRecoveryActivity : FragmentActivity() {
                     return@setOnClickListener
                 }
                 val result = runCatching {
-                    check(PinConfirmationThrottle.resetAfterRecovery(this)) {
-                        "Control security lockout could not be reset. Your existing credential has not been changed."
-                    }
-                    check(ProtectionService.resetAttempts(this)) {
-                        "App unlock lockout could not be reset. Your existing credential has not been changed."
-                    }
+                    // Persist the new verifier first. A failed verifier write must
+                    // never clear either lockout counter or imply recovery succeeded.
                     CredentialStore(AndroidKeystoreVault(this)).create(CredentialType.PIN, candidate)
                 }
                 result.onSuccess {
-                    Toast.makeText(this, "Your N APP LOCK credential has been reset to a PIN.", Toast.LENGTH_LONG).show()
+                    val controlReset = PinConfirmationThrottle.resetAfterRecovery(this)
+                    val appReset = ProtectionService.resetAttempts(this)
+                    val status = if (controlReset && appReset) {
+                        "Your N APP LOCK credential has been reset to a PIN."
+                    } else {
+                        "Your new PIN is saved, but a lockout counter could not be cleared. Protection remains locked until its remaining timeout expires."
+                    }
+                    Toast.makeText(this, status, Toast.LENGTH_LONG).show()
                     dialog.dismiss()
                     finish()
                 }.onFailure {
-                    newPin.error = it.message ?: "PIN could not be saved."
+                    newPin.error = it.message ?: "PIN could not be saved. Your previous credential remains active."
                 }
             }
         }
