@@ -8,40 +8,53 @@ import java.security.SecureRandom
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
-/** Stores a salted PBKDF2 verifier in the encrypted platform vault, never the raw PIN. */
+/** Legacy PIN verifier retained only for safe migration of existing installations. */
 class PinCredentialStore(
     private val vault: SecureVault,
     private val random: SecureRandom = SecureRandom()
 ) {
-    /** A damaged or invalidated vault must not crash Settings during status checks. */
-    fun hasCredential(): Boolean = runCatching { vault.read(STORAGE_KEY) != null }.getOrDefault(false)
+    fun hasCredential(): Boolean {
+        val record = runCatching { vault.read(STORAGE_KEY) }.getOrNull() ?: return false
+        return try { record.size == RECORD_BYTES && record[0] == FORMAT_VERSION }
+        finally { record.fill(0) }
+    }
 
     fun create(pin: String) {
         val validation = PinPolicy.validate(pin)
         require(validation.accepted) { validation.reason ?: "PIN is not valid." }
         val salt = ByteArray(SALT_BYTES).also(random::nextBytes)
-        val verifier = derive(pin, salt)
+        var verifier: ByteArray? = null
         try {
+            verifier = derive(pin, salt)
             val record = ByteBuffer.allocate(RECORD_BYTES)
                 .put(FORMAT_VERSION).put(salt).put(verifier).array()
-            vault.write(STORAGE_KEY, record)
+            try { vault.write(STORAGE_KEY, record) } finally { record.fill(0) }
         } finally {
-            verifier.fill(0)
+            verifier?.fill(0)
+            salt.fill(0)
         }
     }
 
     fun verify(pin: String): Boolean {
         if (!PinPolicy.validate(pin).accepted) return false
         val record = vault.read(STORAGE_KEY) ?: return false
-        if (record.size != RECORD_BYTES || record[0] != FORMAT_VERSION) return false
-        val salt = record.copyOfRange(1, 1 + SALT_BYTES)
-        val expected = record.copyOfRange(1 + SALT_BYTES, RECORD_BYTES)
-        val actual = derive(pin, salt)
-        return try {
-            MessageDigest.isEqual(expected, actual)
+        try {
+            if (record.size != RECORD_BYTES || record[0] != FORMAT_VERSION) return false
+            val salt = record.copyOfRange(1, 1 + SALT_BYTES)
+            val expected = record.copyOfRange(1 + SALT_BYTES, RECORD_BYTES)
+            val actual = try { derive(pin, salt) } catch (error: Exception) {
+                salt.fill(0)
+                expected.fill(0)
+                throw error
+            }
+            return try { MessageDigest.isEqual(expected, actual) }
+            finally {
+                salt.fill(0)
+                expected.fill(0)
+                actual.fill(0)
+            }
         } finally {
-            actual.fill(0)
-            expected.fill(0)
+            record.fill(0)
         }
     }
 
