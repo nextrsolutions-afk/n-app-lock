@@ -243,7 +243,7 @@ class ProtectionService : Service() {
             gravity = Gravity.CENTER
         }
         val pin = EditText(this).apply {
-            hint = "6–12 digit PIN"
+            hint = "4–6 digit PIN"
             setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
             setTextColor(Color.WHITE)
@@ -325,7 +325,7 @@ class ProtectionService : Service() {
                 pin.visibility = android.view.View.VISIBLE
                 unlock.visibility = android.view.View.VISIBLE
                 visibility = android.view.View.GONE
-                subtitle.text = "Enter your N APP LOCK PIN to continue."
+                subtitle.text = "Enter your 4–6 digit N APP LOCK PIN to continue."
             }
         }
         val recoveryHint = TextView(this).apply {
