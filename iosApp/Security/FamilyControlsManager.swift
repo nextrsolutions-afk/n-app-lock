@@ -12,23 +12,36 @@ final class FamilyControlsManager: ObservableObject {
     @Published private(set) var recentActivity: [String] = []
     @Published var protectionEnabled: Bool {
         didSet {
-            UserDefaults.standard.set(protectionEnabled, forKey: protectionEnabledKey)
+            try? selectionVault.write(Data([protectionEnabled ? 1 : 0]), for: protectionEnabledKey)
             recordActivity(protectionEnabled ? "Protection enabled" : "Protection disabled")
             if protectionEnabled { applySelectedShields() } else { clearShields() }
         }
     }
 
     private let settingsStore = ManagedSettingsStore()
+    private let selectionVault = KeychainVault()
     private let selectionKey = "n_app_lock.family_activity_selection.v1"
     private let protectionEnabledKey = "n_app_lock.protection_enabled.v1"
 
     init() {
-        protectionEnabled = UserDefaults.standard.object(forKey: protectionEnabledKey) as? Bool ?? false
+        if let storedState = try? selectionVault.read(for: protectionEnabledKey),
+           let value = storedState.first {
+            protectionEnabled = value == 1
+        } else {
+            protectionEnabled = UserDefaults.standard.object(forKey: protectionEnabledKey) as? Bool ?? false
+            try? selectionVault.write(Data([protectionEnabled ? 1 : 0]), for: protectionEnabledKey)
+            UserDefaults.standard.removeObject(forKey: protectionEnabledKey)
+        }
         recentActivity = UserDefaults.standard.stringArray(forKey: "n_app_lock.ios_activity.v1") ?? []
         isAuthorized = AuthorizationCenter.shared.authorizationStatus == .approved
-        if let data = UserDefaults.standard.data(forKey: selectionKey),
+        if let data = try? selectionVault.read(for: selectionKey),
            let saved = try? JSONDecoder().decode(FamilyActivitySelection.self, from: data) {
             selection = saved
+        } else if let legacyData = UserDefaults.standard.data(forKey: selectionKey),
+                  let saved = try? JSONDecoder().decode(FamilyActivitySelection.self, from: legacyData) {
+            selection = saved
+            try? selectionVault.write(legacyData, for: selectionKey)
+            UserDefaults.standard.removeObject(forKey: selectionKey)
         }
         if isAuthorized && protectionEnabled {
             applySelectedShields()
@@ -76,7 +89,13 @@ final class FamilyControlsManager: ObservableObject {
 
     private func persistSelection() {
         guard let data = try? JSONEncoder().encode(selection) else { return }
-        UserDefaults.standard.set(data, forKey: selectionKey)
+        do {
+            try selectionVault.write(data, for: selectionKey)
+            UserDefaults.standard.removeObject(forKey: selectionKey)
+        } catch {
+            recordActivity("Could not securely save app selection")
+            return
+        }
         recordActivity("App and website selection updated")
         // Keep active shields synchronized when the user edits their selection.
         if isAuthorized && protectionEnabled {
