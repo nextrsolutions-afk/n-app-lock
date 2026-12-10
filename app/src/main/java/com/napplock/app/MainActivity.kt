@@ -272,7 +272,7 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
                     Text("Enter your N APP LOCK PIN to change the protected-app list.")
                     OutlinedTextField(
                         value = authPin,
-                        onValueChange = { authPin = it.filter(Char::isDigit).take(12) },
+                        onValueChange = { authPin = it.filter(Char::isDigit).take(6) },
                         label = { Text("App PIN") },
                         singleLine = true
                     )
@@ -434,7 +434,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("1. Secure PIN", color = Color.White, fontWeight = FontWeight.Bold)
-                Text(if (hasPin) "A secure PIN is saved on this device." else "Create a 6–12 digit PIN before enabling protection.", color = Muted)
+                Text(if (hasPin) "A secure PIN is saved on this device." else "Create a 4–6 digit PIN before enabling protection.", color = Muted)
                 Button(onClick = { showPinDialog = true }) { Text(if (hasPin) "Change PIN" else "Create PIN") }
                 if (hasPin) {
                     OutlinedButton(
@@ -536,7 +536,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                     }
                     OutlinedTextField(value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(12) }, label = { Text("New PIN") }, singleLine = true)
                     OutlinedTextField(value = confirmPin, onValueChange = { confirmPin = it.filter(Char::isDigit).take(12) }, label = { Text("Confirm PIN") }, singleLine = true)
-                    Text("Use 6–12 digits. Avoid repeated or sequential numbers.", color = Muted, fontSize = 12.sp)
+                    Text("Use 4–6 digits. Avoid repeated or sequential numbers.", color = Muted, fontSize = 12.sp)
                     message?.let { Text(it, color = Color(0xFFFF7777), fontSize = 12.sp) }
                 }
             },
