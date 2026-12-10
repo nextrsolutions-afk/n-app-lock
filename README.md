@@ -17,18 +17,18 @@ A standalone, privacy-first app-protection project for Android and iOS. The Andr
 
 - Two primary destinations: Overview and My Apps.
 - My Apps separates Locked Apps and Unlocked Apps, with launcher-visible app discovery, app icons, and System/User filters.
-- PIN setup and verification using an Android Keystore-backed key and PBKDF2-HMAC-SHA256 verifier. PINs are 4–6 digits; raw PIN values are not persisted. Additional credential types (pattern and text password) are planned as a separate credential-mode upgrade, not falsely represented as available yet.
-- PIN recovery gated by Android strong biometric or device credential.
+- Unified Android credential setup and verification supports PIN (4–6 digits), a 3×3 tap-sequence pattern (at least 4 distinct nodes), or a text password (8–64 characters with letters and numbers). All modes use a random salt and PBKDF2-HMAC-SHA256 verifier stored in the Android Keystore-backed encrypted vault; raw credentials are not persisted. Existing PIN verifier records remain verifiable until the user changes credentials.
+- Credential recovery gated by Android strong biometric or device credential; recovery resets the selected credential to a new PIN.
 - Optional Android lock-screen biometric unlock using AndroidX BiometricPrompt; when enabled, the lock screen presents fingerprint/strong-biometric as the primary method and hides the PIN field until the user chooses “Use app PIN instead”. It is OFF by default and the app PIN remains available.
 - User-started foreground protection service using Usage Access and a user-approved overlay lock surface.
-- Failed-PIN throttling and persistent lockout state.
+- Failed-credential throttling and persistent lockout state shared by PIN, pattern and password.
 - Screen-off clears temporary unlock state; screen-on/user-present restarts foreground probing.
 - Best-effort reboot recovery restarts protection after a normal device reboot when protection was explicitly enabled and all required permissions/PIN remain available.
 - Configurable post-unlock grace period: Until exit, 15, 30, or 60 seconds.
 - On-device security activity list for lock events and PIN success/failure, with a Clear action and a 100-event cap.
 - Permission and protection controls in the Settings overflow, not a third primary tab.
-- App PIN confirmation is required before changing the protected-app list or stopping protection from inside N APP LOCK.
-- Repeated incorrect PIN confirmations for sensitive in-app controls are persistently throttled using the same escalating lockout schedule as the lock screen.
+- Current app credential confirmation is required before changing the protected-app list or stopping protection from inside N APP LOCK.
+- Repeated incorrect credential confirmations for sensitive in-app controls are persistently throttled using the same escalating lockout schedule as the lock screen.
 - Automated Android unit tests and CI APK artifact generation.
 - Android release variant configured with R8 minification and resource shrinking; CI attempts both debug and minified release assembly.
 
@@ -55,7 +55,7 @@ iOS does not allow an ordinary third-party app to intercept arbitrary app launch
 - iOS app-selection tokens are kept local.
 - iOS protection can be explicitly enabled or disabled after Family Controls authorization; changes are persisted to Keychain before the UI/shields change, and persistence errors are surfaced.
 - iOS stores a local, capped security activity history for authorization, protection toggles, and selection changes.
-- Security history stores event type, timestamp, and package identifier only; no PIN input or screen contents are logged.
+- Security history stores event type, timestamp, and package identifier only; no credential input or screen contents are logged.
 - Optional/high-risk capabilities remain disabled unless separately implemented and explicitly opted into.
 - No hidden camera capture, cloud upload, or silent monitoring is part of the current build.
 
