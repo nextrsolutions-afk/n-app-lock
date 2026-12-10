@@ -1,5 +1,6 @@
 import SwiftUI
 import FamilyControls
+import LocalAuthentication
 
 @available(iOS 16.0, *)
 struct ProtectionPickerView: View {
@@ -17,9 +18,22 @@ struct ProtectionPickerView: View {
             }
             .buttonStyle(.borderedProminent)
 
-            Button("Choose apps and websites") { isPickerPresented = true }
-                .disabled(!manager.isAuthorized)
-                .buttonStyle(.bordered)
+            Button("Choose apps and websites") {
+                Task {
+                    let context = LAContext()
+                    do {
+                        let accepted = try await context.evaluatePolicy(
+                            .deviceOwnerAuthentication,
+                            localizedReason: "Authenticate before changing your protected app list"
+                        )
+                        if accepted { isPickerPresented = true }
+                    } catch {
+                        errorMessage = "Authentication cancelled or failed. Your protected app list was not changed."
+                    }
+                }
+            }
+            .disabled(!manager.isAuthorized)
+            .buttonStyle(.bordered)
 
             Button("Apply selected shields") { manager.applySelectedShields() }
                 .disabled(!manager.isAuthorized || !manager.protectionEnabled)
