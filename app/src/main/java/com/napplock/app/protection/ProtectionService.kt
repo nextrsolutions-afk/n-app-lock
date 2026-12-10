@@ -388,7 +388,10 @@ class ProtectionService : Service() {
 
         fun start(context: Context) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().putBoolean("protection_enabled", true).apply()
+                .edit()
+                .putBoolean("protection_enabled", true)
+                .putBoolean("boot_recovery_needs_attention", false)
+                .apply()
             val intent = Intent(context, ProtectionService::class.java)
             if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
         }
