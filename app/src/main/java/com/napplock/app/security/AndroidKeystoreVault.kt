@@ -42,6 +42,24 @@ class AndroidKeystoreVault(context: Context) : SecureVault {
         check(preferences.edit().remove(storageKey(key)).commit()) { "Secure vault delete failed." }
     }
 
+    /**
+     * Explicit credential-recovery escape hatch. Call only after Android has
+     * authenticated the device owner (secure device credential / strong biometric).
+     * The vault currently stores only the app credential verifiers, so this removes
+     * those encrypted records and the invalidated encryption key without touching
+     * unrelated app preferences.
+     */
+    fun resetCredentialDataAfterSystemAuthentication() {
+        val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+        if (keyStore.containsAlias(KEY_ALIAS)) keyStore.deleteEntry(KEY_ALIAS)
+        check(
+            preferences.edit()
+                .remove(storageKey("auth.credential.verifier.v2"))
+                .remove(storageKey("auth.pin.verifier.v1"))
+                .commit()
+        ) { "Could not reset the encrypted credential vault." }
+    }
+
     private fun getOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
