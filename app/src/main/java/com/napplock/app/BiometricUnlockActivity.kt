@@ -23,7 +23,7 @@ class BiometricUnlockActivity : FragmentActivity() {
         val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG
         val availability = BiometricManager.from(this).canAuthenticate(authenticators)
         if (availability != BiometricManager.BIOMETRIC_SUCCESS) {
-            Toast.makeText(this, "Strong biometric authentication is unavailable. Use your app PIN.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Strong biometric authentication is unavailable. Use your app credential.", Toast.LENGTH_LONG).show()
             finish()
             return
         }
@@ -61,7 +61,7 @@ class BiometricUnlockActivity : FragmentActivity() {
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
             .setTitle("Unlock protected app")
             .setSubtitle("Verify with your enrolled fingerprint or strong biometric")
-            .setNegativeButtonText("Use app PIN")
+            .setNegativeButtonText("Use app credential")
             .setAllowedAuthenticators(authenticators)
             .build()
         prompt.authenticate(promptInfo)
