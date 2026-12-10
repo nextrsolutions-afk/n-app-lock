@@ -27,11 +27,11 @@ Important boundary: a normal consumer app cannot prevent Android Settings from f
 
 ## Positive controls observed
 
-- Android credential verifier uses a per-credential random 16-byte salt, PBKDF2-HMAC-SHA256 (210,000 iterations), 256-bit verifier, constant-time comparison, and clears temporary arrays where practical.
+- Unified Android PIN/pattern/password verifier uses a per-credential random 16-byte salt, PBKDF2-HMAC-SHA256 (210,000 iterations), 256-bit verifier, constant-time comparison, and clears temporary arrays where practical.
 - Android vault uses AES-256-GCM with randomized IV and Android Keystore-held key.
 - Android manifest has allowBackup=false; app-internal activities, service and boot receiver are exported=false.
 - Biometric authentication is delegated to AndroidX BiometricPrompt; biometric templates are not read or stored by the app.
-- Android lock-screen and sensitive in-app confirmation paths have persistent escalating lockout counters.
+- Android lock-screen and sensitive in-app confirmation paths share persistent escalating lockout counters across all credential modes.
 - PIN recovery requires Android device-owner authentication (secure device credential / strong biometric).
 - iOS uses Keychain with WhenUnlockedThisDeviceOnly and LocalAuthentication for sensitive UI actions.
 - iOS app selection is controlled through Apple's FamilyControls/ManagedSettings APIs.
@@ -59,6 +59,7 @@ Important boundary: a normal consumer app cannot prevent Android Settings from f
 
 - Build and unit-test the exact final commit on Android and iOS CI, including the minified Android release variant and PIN/pattern/password verifier tests.
 - Run OWASP MASVS/MASTG checklist with evidence for every applicable control; record PASS / FAIL / NOT APPLICABLE rather than assuming compliance.
+- Run CredentialStoreTest for PIN, pattern, password validation, verifier round trips and legacy PIN compatibility; add device/instrumentation tests for all three lock surfaces and credential reset.
 - Static analysis: Android Lint, Kotlin analysis, Swift analysis, dependency/SBOM and secret scan.
 - Dynamic testing on physical Android devices: normal, no-StrongBox, StrongBox/TEE if available, biometric absent/enrolled, screen-off, reboot, permission revoked, app force-stop, low-memory/OEM battery policy.
 - Dynamic testing on physical iOS devices with Family Controls entitlement: authorization granted/revoked, app restart, device restart, shield restoration, Keychain unavailable while locked.
