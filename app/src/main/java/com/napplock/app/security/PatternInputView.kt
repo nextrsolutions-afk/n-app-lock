@@ -89,6 +89,7 @@ class PatternInputView(context: Context) : View(context) {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 resetPattern()
+                onPatternComplete?.invoke(emptyList())
                 activeX = event.x
                 activeY = event.y
                 nearestNode(event.x, event.y)?.let(::appendNodeWithIntermediates)
@@ -113,6 +114,7 @@ class PatternInputView(context: Context) : View(context) {
             }
             MotionEvent.ACTION_CANCEL -> {
                 resetPattern()
+                onPatternComplete?.invoke(emptyList())
                 return true
             }
         }
