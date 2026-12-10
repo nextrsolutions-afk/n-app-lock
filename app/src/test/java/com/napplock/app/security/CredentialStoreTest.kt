@@ -8,8 +8,17 @@ import org.junit.Test
 class CredentialStoreTest {
     private class MemoryVault : SecureVault {
         private val values = mutableMapOf<String, ByteArray>()
-        override fun write(key: String, value: ByteArray) { values[key] = value.copyOf() }
-        override fun read(key: String): ByteArray? = values[key]?.copyOf()
+        var failReads = false
+        var failWrites = false
+        fun putRaw(key: String, value: ByteArray) { values[key] = value.copyOf() }
+        override fun write(key: String, value: ByteArray) {
+            check(!failWrites) { "simulated vault write failure" }
+            values[key] = value.copyOf()
+        }
+        override fun read(key: String): ByteArray? {
+            check(!failReads) { "simulated vault read failure" }
+            return values[key]?.copyOf()
+        }
         override fun delete(key: String) { values.remove(key) }
     }
 
@@ -52,6 +61,52 @@ class CredentialStoreTest {
         assertTrue(store.verify("NewSecure2026"))
         assertFalse(store.verify("5831"))
         assertTrue(store.currentType() == CredentialType.PASSWORD)
+    }
+
+
+    @Test fun vaultReadFailureIsNotReportedAsMissingCredential() {
+        val vault = MemoryVault()
+        val store = CredentialStore(vault)
+        vault.failReads = true
+
+        val failure = runCatching { store.hasCredential() }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        assertTrue(failure?.message?.contains("simulated vault read failure") == true)
+    }
+
+    @Test fun corruptCredentialRecordIsNotReportedAsMissingCredential() {
+        val vault = MemoryVault()
+        vault.putRaw("auth.credential.verifier.v2", byteArrayOf(99, 99, 1, 2, 3))
+        val store = CredentialStore(vault)
+
+        val failure = runCatching { store.currentType() }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        assertTrue(failure?.message?.contains("damaged or unsupported") == true)
+    }
+
+    @Test fun failedUpgradeWritePreservesLegacyPin() {
+        val vault = MemoryVault()
+        PinCredentialStore(vault).create("5831")
+        val store = CredentialStore(vault)
+        vault.failWrites = true
+
+        val failure = runCatching { store.create(CredentialType.PASSWORD, "NewSecure2026") }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        vault.failWrites = false
+        assertTrue(store.verify("5831"))
+        assertTrue(store.currentType() == CredentialType.PIN)
+    }
+
+    @Test fun malformedV2RecordNeverVerifies() {
+        val vault = MemoryVault()
+        vault.putRaw("auth.credential.verifier.v2", byteArrayOf(2, 77))
+        val store = CredentialStore(vault)
+
+        assertFalse(store.verify("5831"))
+        assertTrue(runCatching { store.currentType() }.isFailure)
     }
 
     @Test fun legacyPinVerifierRemainsUsableUntilCredentialUpgrade() {
