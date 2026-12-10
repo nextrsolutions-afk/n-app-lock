@@ -41,6 +41,19 @@ class CredentialStoreTest {
         assertFalse(store.validate(CredentialType.PASSWORD, "12345678"))
     }
 
+
+    @Test fun newCredentialReplacesLegacyPinAfterSuccessfulWrite() {
+        val vault = MemoryVault()
+        PinCredentialStore(vault).create("5831")
+        val store = CredentialStore(vault)
+
+        store.create(CredentialType.PASSWORD, "NewSecure2026")
+
+        assertTrue(store.verify("NewSecure2026"))
+        assertFalse(store.verify("5831"))
+        assertTrue(store.currentType() == CredentialType.PASSWORD)
+    }
+
     @Test fun legacyPinVerifierRemainsUsableUntilCredentialUpgrade() {
         val vault = MemoryVault()
         PinCredentialStore(vault).create("5831")
