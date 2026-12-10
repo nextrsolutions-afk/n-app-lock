@@ -43,6 +43,7 @@ class CredentialStoreTest {
         assertFalse(store.validate(CredentialType.PIN, "1111"))
         assertFalse(store.validate(CredentialType.PIN, "1234"))
         assertFalse(store.validate(CredentialType.PIN, "4321"))
+        assertFalse(store.validate(CredentialType.PIN, "٥٨٣١"))
         assertTrue(store.validate(CredentialType.PIN, "5831"))
         assertFalse(store.validate(CredentialType.PATTERN, "1-2-3"))
         assertFalse(store.validate(CredentialType.PATTERN, "1-2-3-1"))
