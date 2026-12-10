@@ -25,6 +25,7 @@ import java.util.concurrent.Executor
  * a strong enrolled biometric. This activity is internal and never exported.
  */
 class PinRecoveryActivity : FragmentActivity() {
+    private var vaultNeedsReset = false
     private val authenticators =
         BiometricManager.Authenticators.BIOMETRIC_STRONG or
             BiometricManager.Authenticators.DEVICE_CREDENTIAL
@@ -35,9 +36,10 @@ class PinRecoveryActivity : FragmentActivity() {
 
         val store = CredentialStore(AndroidKeystoreVault(this))
         val credentialConfigured = runCatching { store.hasCredential() }.getOrElse {
-            // Continue only to the Android system-authentication gate below.
-            // If the vault is genuinely inaccessible, the subsequent secure
-            // write will fail and the previous credential will remain untouched.
+            // Continue only to Android's system-authentication gate. After that
+            // gate, recovery may reset the credential-only vault if its Keystore
+            // key or encrypted verifier record is damaged.
+            vaultNeedsReset = true
             Toast.makeText(
                 this,
                 "Credential storage needs recovery. Verify your phone identity to continue.",
@@ -156,9 +158,14 @@ class PinRecoveryActivity : FragmentActivity() {
                     return@setOnClickListener
                 }
                 val result = runCatching {
-                    // Persist the new verifier first. A failed verifier write must
-                    // never clear either lockout counter or imply recovery succeeded.
-                    CredentialStore(AndroidKeystoreVault(this)).create(CredentialType.PIN, candidate)
+                    // If the verifier could not be read, the Android device-auth
+                    // prompt above authorizes resetting only the credential vault.
+                    val vault = AndroidKeystoreVault(this)
+                    if (vaultNeedsReset) {
+                        vault.resetCredentialDataAfterSystemAuthentication()
+                    }
+                    // Persist the new verifier before clearing either lockout counter.
+                    CredentialStore(vault).create(CredentialType.PIN, candidate)
                 }
                 result.onSuccess {
                     val controlReset = PinConfirmationThrottle.resetAfterRecovery(this)
