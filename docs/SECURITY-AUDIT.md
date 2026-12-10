@@ -14,7 +14,8 @@ Important boundary: a normal consumer app cannot prevent Android Settings from f
 
 - Android main app, biometric activity, PIN recovery activity, and overlay lock surface now set secure-window flags to reduce screenshots and recent-app snapshot leakage.
 - Android recovery PIN entry now enforces the same 4–6 digit maximum and guidance as the new PIN policy.
-- Android lock overlay limits the PIN field to six characters.
+- Android lock overlay limits the PIN field to six characters, blocks obscured touches, excludes autofill, and requests no personalized keyboard learning.
+- All Android settings/recovery PIN inputs are masked and limited to six digits; sensitive windows use secure-screen flags.
 - Android secure-vault writes/deletes now use synchronous commit and fail visibly instead of reporting success before persistence completes.
 - Android Keystore now attempts StrongBox-backed AES-256-GCM key generation, then falls back to the platform Keystore provider if StrongBox is unavailable.
 - Android manifest explicitly disables cleartext network traffic; backup was already disabled and internal activities/services/receiver are non-exported.
