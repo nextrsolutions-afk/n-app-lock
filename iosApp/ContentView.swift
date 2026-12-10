@@ -1,5 +1,6 @@
 import SwiftUI
 import FamilyControls
+import LocalAuthentication
 
 struct ContentView: View {
     @StateObject private var familyControls = FamilyControlsManager()
@@ -116,14 +117,36 @@ private struct MyAppsView: View {
 
 private struct SettingsView: View {
     @ObservedObject var manager: FamilyControlsManager
+    @State private var authMessage: String?
 
     var body: some View {
         List {
             Section("Protection health") {
                 LabeledContent("Screen Time authorization", value: manager.isAuthorized ? "Granted" : "Not granted")
                 LabeledContent("Apps selected", value: "\(manager.selection.applicationTokens.count)")
-                Toggle("Protection enabled", isOn: $manager.protectionEnabled)
+                if manager.protectionEnabled {
+                    Button("Disable protection (authenticate)", role: .destructive) {
+                        Task {
+                            let context = LAContext()
+                            do {
+                                let accepted = try await context.evaluatePolicy(
+                                    .deviceOwnerAuthentication,
+                                    localizedReason: "Authenticate to disable N APP LOCK protection"
+                                )
+                                if accepted { manager.protectionEnabled = false }
+                            } catch {
+                                authMessage = "Authentication cancelled or failed. Protection remains enabled."
+                            }
+                        }
+                    }
                     .disabled(!manager.isAuthorized)
+                } else {
+                    Button("Enable protection") { manager.protectionEnabled = true }
+                        .disabled(!manager.isAuthorized)
+                }
+                if let authMessage {
+                    Text(authMessage).font(.footnote).foregroundStyle(.red)
+                }
                 Button("Refresh authorization status") { manager.refreshAuthorizationStatus() }
                 Text("Turn protection off to remove N APP LOCK shields. iOS restrictions depend on Apple's Screen Time authorization and approved capabilities.")
                     .font(.footnote)
