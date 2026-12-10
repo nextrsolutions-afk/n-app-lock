@@ -17,7 +17,7 @@ A standalone, privacy-first app-protection project for Android and iOS. The Andr
 
 - Two primary destinations: Overview and My Apps.
 - My Apps separates Locked Apps and Unlocked Apps, with launcher-visible app discovery, app icons, and System/User filters.
-- PIN setup and verification using an Android Keystore-backed key and PBKDF2-HMAC-SHA256 verifier. Raw PIN values are not persisted.
+- PIN setup and verification using an Android Keystore-backed key and PBKDF2-HMAC-SHA256 verifier. PINs are 4–6 digits; raw PIN values are not persisted. Additional credential types (pattern and text password) are planned as a separate credential-mode upgrade, not falsely represented as available yet.
 - PIN recovery gated by Android strong biometric or device credential.
 - Optional Android lock-screen biometric unlock using AndroidX BiometricPrompt; when enabled, the lock screen presents fingerprint/strong-biometric as the primary method and hides the PIN field until the user chooses “Use app PIN instead”. It is OFF by default and the app PIN remains available.
 - User-started foreground protection service using Usage Access and a user-approved overlay lock surface.
