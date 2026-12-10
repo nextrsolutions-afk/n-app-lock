@@ -280,7 +280,7 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
                         value = authPin,
                         onValueChange = { authPin = it.take(64) },
                         label = { Text("App credential (PIN, pattern sequence, or password)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true
                     )
@@ -560,8 +560,8 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                     }
                     when (credentialType) {
                         CredentialType.PIN -> {
-                            OutlinedTextField(value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(6) }, label = { Text("New PIN (4–6 digits)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation(), singleLine = true)
-                            OutlinedTextField(value = confirmPin, onValueChange = { confirmPin = it.filter(Char::isDigit).take(6) }, label = { Text("Confirm PIN") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                            OutlinedTextField(value = pin, onValueChange = { pin = it.filter { digit -> digit in '0'..'9' }.take(6) }, label = { Text("New PIN (4–6 digits)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                            OutlinedTextField(value = confirmPin, onValueChange = { confirmPin = it.filter { digit -> digit in '0'..'9' }.take(6) }, label = { Text("Confirm PIN") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation(), singleLine = true)
                         }
                         CredentialType.PASSWORD -> {
                             OutlinedTextField(value = pin, onValueChange = { pin = it.take(64) }, label = { Text("New password (8–64 characters)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), visualTransformation = PasswordVisualTransformation(), singleLine = true)
