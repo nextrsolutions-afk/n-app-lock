@@ -130,6 +130,7 @@ private struct SettingsView: View {
         List {
             Section("Protection health") {
                 LabeledContent("Screen Time authorization", value: manager.isAuthorized ? "Granted" : "Not granted")
+                LabeledContent("Secure local storage", value: manager.secureStorageAvailable ? "Available" : "Unavailable — changes blocked")
                 LabeledContent("Apps selected", value: "\(manager.selection.applicationTokens.count)")
                 if manager.protectionEnabled {
                     Button("Disable protection (authenticate)", role: .destructive) {
@@ -149,13 +150,18 @@ private struct SettingsView: View {
                             }
                         }
                     }
-                    .disabled(!manager.isAuthorized)
+                    .disabled(!manager.isAuthorized || !manager.secureStorageAvailable)
                 } else {
                     Button("Enable protection") {
                         do { try manager.setProtectionEnabled(true) }
                         catch { authMessage = "Could not securely save the protection change. Protection remains off." }
                     }
-                    .disabled(!manager.isAuthorized)
+                    .disabled(!manager.isAuthorized || !manager.secureStorageAvailable)
+                }
+                if !manager.secureStorageAvailable {
+                    Text("Secure Keychain data could not be read or migrated. N APP LOCK has blocked protection changes and will not overwrite the saved security state.")
+                        .font(.footnote)
+                        .foregroundStyle(.red)
                 }
                 if let authMessage {
                     Text(authMessage).font(.footnote).foregroundStyle(.red)
