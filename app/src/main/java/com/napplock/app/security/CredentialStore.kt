@@ -22,24 +22,20 @@ enum class CredentialType(val id: Byte, val label: String) {
  * Unified local credential verifier. Only a salted PBKDF2 verifier is stored;
  * raw credentials never enter the vault.
  *
- * Pattern uses a 3x3 grid sequence (node IDs 1..9), with at least four
- * distinct nodes. Passwords are 8..64 characters. PIN remains 4..6 ASCII digits.
+ * V3 records use 600,000 PBKDF2-HMAC-SHA256 iterations. Existing V2 records
+ * remain readable at their original 210,000 iterations until the user changes
+ * their credential, at which point create() writes the stronger V3 format.
  */
 class CredentialStore(
     private val vault: SecureVault,
     private val random: SecureRandom = SecureRandom()
 ) {
-    /**
-     * Returns false only when no credential exists. Vault read failures and
-     * malformed/unsupported v2 records are surfaced; treating either as
-     * "not configured" could expose setup or overwrite flows.
-     */
     fun hasCredential(): Boolean = currentType() != null
 
     /**
      * Returns null only when no credential exists. A corrupt or unsupported
-     * record is an explicit error so callers can fail closed instead of
-     * silently falling back to a PIN or allowing credential replacement.
+     * record is an explicit error so callers fail closed instead of silently
+     * falling back to setup or credential replacement.
      */
     fun currentType(): CredentialType? {
         val record = vault.read(STORAGE_KEY)
@@ -66,16 +62,21 @@ class CredentialStore(
         val salt = ByteArray(SALT_BYTES).also(random::nextBytes)
         var verifier: ByteArray? = null
         try {
-            verifier = derive(value, salt)
-            val record = ByteBuffer.allocate(RECORD_BYTES)
-                .put(FORMAT_VERSION).put(type.id).put(salt).put(verifier).array()
+            verifier = derive(value, salt, CURRENT_ITERATIONS)
+            val record = ByteBuffer.allocate(RECORD_BYTES_V3)
+                .put(FORMAT_VERSION_V3)
+                .put(type.id)
+                .putInt(CURRENT_ITERATIONS)
+                .put(salt)
+                .put(verifier)
+                .array()
             try {
                 // Commit the replacement before attempting legacy cleanup.
                 vault.write(STORAGE_KEY, record)
             } finally {
                 record.fill(0)
             }
-            // A stale legacy verifier is harmless once v2 exists; cleanup is best effort.
+            // A stale legacy verifier is harmless once V3 exists; cleanup is best effort.
             runCatching { vault.delete(LEGACY_PIN_KEY) }
         } finally {
             verifier?.fill(0)
@@ -86,16 +87,35 @@ class CredentialStore(
     fun verify(value: String): Boolean {
         val record = vault.read(STORAGE_KEY)
         if (record == null) {
-            // Backward-compatible verification for installs created before v2.
+            // Backward-compatible verification for installs created before V2.
             return PinCredentialStore(vault).verify(value)
         }
         try {
-            if (record.size != RECORD_BYTES || record[0] != FORMAT_VERSION) return false
+            val iterations: Int
+            val saltOffset: Int
+            when (record.firstOrNull()) {
+                FORMAT_VERSION_V2 -> {
+                    if (record.size != RECORD_BYTES_V2) return false
+                    iterations = LEGACY_ITERATIONS
+                    saltOffset = V2_SALT_OFFSET
+                }
+                FORMAT_VERSION_V3 -> {
+                    if (record.size != RECORD_BYTES_V3) return false
+                    iterations = ByteBuffer.wrap(record, V3_ITERATIONS_OFFSET, Int.SIZE_BYTES).int
+                    // Never accept attacker-controlled iteration counts. V3 has
+                    // one fixed, reviewed work factor; future changes need a new version.
+                    if (iterations != CURRENT_ITERATIONS) return false
+                    saltOffset = V3_SALT_OFFSET
+                }
+                else -> return false
+            }
             val type = CredentialType.fromId(record[1]) ?: return false
             if (!validate(type, value)) return false
-            val salt = record.copyOfRange(2, 2 + SALT_BYTES)
-            val expected = record.copyOfRange(2 + SALT_BYTES, RECORD_BYTES)
-            val actual = try { derive(value, salt) } catch (error: Exception) {
+            val salt = record.copyOfRange(saltOffset, saltOffset + SALT_BYTES)
+            val expected = record.copyOfRange(saltOffset + SALT_BYTES, saltOffset + SALT_BYTES + VERIFIER_BYTES)
+            val actual = try {
+                derive(value, salt, iterations)
+            } catch (error: Exception) {
                 expected.fill(0)
                 salt.fill(0)
                 throw error
@@ -134,14 +154,19 @@ class CredentialStore(
         CredentialType.PASSWORD -> "Password must be 8–64 characters and include letters and numbers."
     }
 
-    private fun decodeType(record: ByteArray): CredentialType? =
-        if (record.size == RECORD_BYTES && record[0] == FORMAT_VERSION) {
-            CredentialType.fromId(record[1])
-        } else null
+    private fun decodeType(record: ByteArray): CredentialType? {
+        val validRecord = when (record.firstOrNull()) {
+            FORMAT_VERSION_V2 -> record.size == RECORD_BYTES_V2
+            FORMAT_VERSION_V3 -> record.size == RECORD_BYTES_V3 &&
+                ByteBuffer.wrap(record, V3_ITERATIONS_OFFSET, Int.SIZE_BYTES).int == CURRENT_ITERATIONS
+            else -> false
+        }
+        return if (validRecord) CredentialType.fromId(record[1]) else null
+    }
 
-    private fun derive(value: String, salt: ByteArray): ByteArray {
+    private fun derive(value: String, salt: ByteArray, iterations: Int): ByteArray {
         val password = value.toCharArray()
-        val spec = PBEKeySpec(password, salt, PBKDF2_ITERATIONS, VERIFIER_BITS)
+        val spec = PBEKeySpec(password, salt, iterations, VERIFIER_BITS)
         return try {
             SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
         } finally {
@@ -153,10 +178,17 @@ class CredentialStore(
     private companion object {
         const val STORAGE_KEY = "auth.credential.verifier.v2"
         const val LEGACY_PIN_KEY = "auth.pin.verifier.v1"
-        const val FORMAT_VERSION: Byte = 2
+        const val FORMAT_VERSION_V2: Byte = 2
+        const val FORMAT_VERSION_V3: Byte = 3
         const val SALT_BYTES = 16
         const val VERIFIER_BITS = 256
-        const val PBKDF2_ITERATIONS = 210_000
-        const val RECORD_BYTES = 2 + SALT_BYTES + VERIFIER_BITS / 8
+        const val VERIFIER_BYTES = VERIFIER_BITS / 8
+        const val LEGACY_ITERATIONS = 210_000
+        const val CURRENT_ITERATIONS = 600_000
+        const val V2_SALT_OFFSET = 2
+        const val V3_ITERATIONS_OFFSET = 2
+        const val V3_SALT_OFFSET = 2 + Int.SIZE_BYTES
+        const val RECORD_BYTES_V2 = V2_SALT_OFFSET + SALT_BYTES + VERIFIER_BYTES
+        const val RECORD_BYTES_V3 = V3_SALT_OFFSET + SALT_BYTES + VERIFIER_BYTES
     }
 }
