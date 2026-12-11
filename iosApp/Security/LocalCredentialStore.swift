@@ -160,8 +160,17 @@ struct LocalCredentialStore {
 
     private static func validateFailureState(_ state: CredentialFailureState) throws {
         let allowedDurations: Set<TimeInterval> = [0, 60, 5 * 60, 30 * 60, 24 * 60 * 60]
+        let expectedDuration: TimeInterval
+        switch state.failureCount {
+        case 5...7: expectedDuration = 60
+        case 8...9: expectedDuration = 5 * 60
+        case 10...11: expectedDuration = 30 * 60
+        case 12: expectedDuration = 24 * 60 * 60
+        default: expectedDuration = 0
+        }
         guard (0...12).contains(state.failureCount),
               allowedDurations.contains(state.lockoutDuration),
+              state.lockoutDuration == 0 || state.lockoutDuration == expectedDuration,
               state.lockoutStartedUptime.isFinite,
               state.lockoutStartedUptime >= 0,
               state.bootEpoch.isFinite,
