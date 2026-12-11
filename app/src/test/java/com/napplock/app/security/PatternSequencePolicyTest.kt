@@ -27,6 +27,6 @@ class PatternSequencePolicyTest {
     }
 
     @Test fun insertsOnlyUnselectedIntermediateNodes() {
-        assertEquals(listOf(1, 5, 9, 3), PatternSequencePolicy.append(listOf(1, 5, 9), 3))
+        assertEquals(listOf(1, 5, 9, 6, 3), PatternSequencePolicy.append(listOf(1, 5, 9), 3))
     }
 }

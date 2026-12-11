@@ -443,4 +443,4 @@ struct CredentialPatternGrid: View {
         CGPoint(x: size.width * (CGFloat((node - 1) % 3) + 0.5) / 3,
                 y: size.height * (CGFloat((node - 1) / 3) + 0.5) / 3)
     }
-}\n
+}

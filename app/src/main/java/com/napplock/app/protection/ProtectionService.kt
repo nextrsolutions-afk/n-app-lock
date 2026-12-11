@@ -193,7 +193,8 @@ class ProtectionService : Service() {
             ACTION_RESET_ATTEMPTS -> {
                 failedAttempts = 0
                 blockedUntil = 0L
-                securityPrefs.edit().putInt("failed_attempts", 0).putLong("blocked_until_elapsed", 0L).putInt("lockout_boot_count", lockoutBootCount).commit()
+                val persisted = securityPrefs.edit().putInt("failed_attempts", 0).putLong("blocked_until_elapsed", 0L).putInt("lockout_boot_count", lockoutBootCount).commit()
+                if (!persisted) lockoutStateAvailable = false
             }
             ACTION_BIOMETRIC_UNLOCK -> {
                 val target = intent?.getStringExtra(EXTRA_TARGET_PACKAGE)
@@ -401,8 +402,9 @@ class ProtectionService : Service() {
                                 .putInt("failed_attempts", 0).putLong("blocked_until_elapsed", 0L)
                                 .putInt("lockout_boot_count", lockoutBootCount).commit()
                             if (!resetPersisted) {
-                                // A valid credential may unlock this app now, but the
-                                // old persisted lockout remains authoritative next time.
+                                // Permit this just-authenticated app once, but fail closed
+                                // for every later unlock until persisted throttle state recovers.
+                                lockoutStateAvailable = false
                                 error.text = getString(com.napplock.app.R.string.credential_accepted_lockout_not_cleared)
                             }
                             SecurityHistory.record(this@ProtectionService, "Credential accepted", target)
@@ -423,6 +425,7 @@ class ProtectionService : Service() {
                                     .putInt("lockout_boot_count", lockoutBootCount)
                                     .commit()
                                 if (!persisted) {
+                                    lockoutStateAvailable = false
                                     unlockUnavailable = true
                                     isEnabled = false
                                     error.text = getString(com.napplock.app.R.string.security_lockout_not_saved)
@@ -437,6 +440,7 @@ class ProtectionService : Service() {
                             } else {
                                 val persisted = securityPrefs.edit().putInt("failed_attempts", failedAttempts).commit()
                                 if (!persisted) {
+                                    lockoutStateAvailable = false
                                     unlockUnavailable = true
                                     isEnabled = false
                                     error.text = getString(com.napplock.app.R.string.security_attempt_counter_not_saved)
