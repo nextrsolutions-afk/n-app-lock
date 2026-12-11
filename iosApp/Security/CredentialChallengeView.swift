@@ -15,27 +15,9 @@ struct CredentialChallengeView: View {
             Form {
                 Section("Verify your app credential") {
                     if kind == .pattern {
-                        Text("Enter your saved pattern by tapping the nodes in order.")
+                        Text("Draw your saved pattern by swiping across 4–9 different nodes.")
                             .font(.footnote).foregroundStyle(.secondary)
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 12) {
-                            ForEach(1...9, id: \.self) { node in
-                                Button {
-                                    if !nodes.contains(node) && nodes.count < 9 { nodes.append(node) }
-                                } label: {
-                                    ZStack {
-                                        Circle()
-                                            .fill(nodes.contains(node) ? Color.mint : Color.gray.opacity(0.2))
-                                            .frame(width: 52, height: 52)
-                                        Text(nodes.contains(node) ? "\(nodes.firstIndex(of: node)! + 1)" : "•")
-                                            .font(.title2.bold())
-                                            .foregroundStyle(nodes.contains(node) ? .black : .primary)
-                                    }
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Pattern node \(node)")
-                            }
-                        }
-                        Button("Clear pattern") { nodes.removeAll() }
+                        CredentialPatternGrid(nodes: $nodes)
                     } else {
                         SecureField(kind == .pin ? "Enter PIN" : "Enter password", text: $value)
                             .keyboardType(kind == .pin ? .numberPad : .default)
