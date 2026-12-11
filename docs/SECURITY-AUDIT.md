@@ -21,7 +21,7 @@ Important boundary: a normal consumer app cannot prevent Android Settings from f
 - Android secure-vault writes/deletes now use synchronous commit and fail visibly instead of reporting success before persistence completes.
 - Android app-lock and sensitive-control throttles now use `SystemClock.elapsedRealtime()` plus the Android boot counter instead of adjustable wall-clock time. An active lockout is conservatively restarted for its escalation interval after a reboot; temporary app unlock timers also use elapsed realtime.
 - Lockout restoration now treats an unavailable boot counter as an untrusted clock epoch and restarts the active escalation tier. Lockout and temporary-unlock deadline arithmetic saturates at `Long.MAX_VALUE` rather than wrapping into an expired/negative deadline.
-- Added unit coverage for unavailable boot identity, reboot lockout restoration, and lockout/temporary-unlock deadline overflow.
+- Added unit coverage for unavailable boot identity, reboot lockout restoration, lockout/temporary-unlock deadline overflow, V3's fixed 600,000-iteration work factor, rejection of modified V3 work factors, and backward verification of V2 credentials.
 - Android Keystore now attempts StrongBox-backed AES-256-GCM key generation, then falls back to the platform Keystore provider if StrongBox is unavailable.
 - Android manifest explicitly disables cleartext network traffic; backup was already disabled and internal activities/services/receiver are non-exported.
 - iOS Keychain writes now update existing items rather than deleting first, reducing the gap in which a credential/state item could be absent.
@@ -31,7 +31,7 @@ Important boundary: a normal consumer app cannot prevent Android Settings from f
 
 ## Positive controls observed
 
-- Unified Android PIN/pattern/password verifier uses a per-credential random 16-byte salt, PBKDF2-HMAC-SHA256 (210,000 iterations), 256-bit verifier, constant-time comparison, and clears temporary arrays where practical.
+- Android PIN/pattern/password verifier uses a per-credential random 16-byte salt, PBKDF2-HMAC-SHA256, a 256-bit verifier, constant-time comparison, and clears temporary arrays where practical. New V3 credentials use 600,000 iterations; existing V2 records remain verifiable at 210,000 iterations and are upgraded when the user changes credentials.
 - Android vault uses AES-256-GCM with randomized IV and Android Keystore-held key.
 - Android manifest has allowBackup=false; app-internal activities, service and boot receiver are exported=false.
 - Biometric authentication is delegated to AndroidX BiometricPrompt; biometric templates are not read or stored by the app.
