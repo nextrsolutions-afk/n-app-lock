@@ -24,7 +24,7 @@ jobs:
       - name: Verify Xcode
         run: xcodebuild -version
       - name: Set up Gradle caching
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@v6
       - name: Build shared Kotlin framework
         run: |
           set -euxo pipefail
