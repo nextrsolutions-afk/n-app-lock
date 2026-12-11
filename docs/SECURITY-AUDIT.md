@@ -19,6 +19,7 @@ Important boundary: a normal consumer app cannot prevent Android Settings from f
 - Secure recovery now resets any credential mode to a new PIN after Android device-credential / strong-biometric authentication. The new verifier is committed before lockout counters are cleared, and partial lockout-reset failures are reported accurately. If vault metadata cannot be read, recovery can reset the credential-only encrypted vault and its Keystore key, but only after the Android system-authentication gate succeeds; PIN strength is checked before that reset.
 - Credential metadata reads now fail closed: vault read errors or corrupt/unsupported v2 records are not treated as a missing credential; Settings blocks normal credential replacement and offers device-authenticated recovery. Failed in-app-attempt counters report persistence failures rather than silently claiming a saved throttle.
 - Android secure-vault writes/deletes now use synchronous commit and fail visibly instead of reporting success before persistence completes.
+- Android app-lock and sensitive-control throttles now use `SystemClock.elapsedRealtime()` plus the Android boot counter instead of adjustable wall-clock time. An active lockout is conservatively restarted for its escalation interval after a reboot; temporary app unlock timers also use elapsed realtime.
 - Android Keystore now attempts StrongBox-backed AES-256-GCM key generation, then falls back to the platform Keystore provider if StrongBox is unavailable.
 - Android manifest explicitly disables cleartext network traffic; backup was already disabled and internal activities/services/receiver are non-exported.
 - iOS Keychain writes now update existing items rather than deleting first, reducing the gap in which a credential/state item could be absent.
@@ -59,6 +60,7 @@ Important boundary: a normal consumer app cannot prevent Android Settings from f
 ## Required verification before release
 
 - Build and unit-test the exact final commit on Android and iOS CI, including the minified Android release variant and PIN/pattern/password verifier tests. On 2026-12-10, the latest observed CI runs failed and GitHub exposed no job steps/logs, so their cause remains undiagnosed; no passing build is currently verified.
+- Verify monotonic lockout behavior on device: change wall-clock time forward/backward, reboot during each escalation tier, and confirm an active lockout cannot be skipped by clock adjustment. A reboot may restart the active tier's full interval by design.
 - Run OWASP MASVS/MASTG checklist with evidence for every applicable control; record PASS / FAIL / NOT APPLICABLE rather than assuming compliance.
 - Run CredentialStoreTest for PIN, pattern, password validation, verifier round trips and legacy PIN compatibility; add device/instrumentation tests for all three lock surfaces and credential reset.
 - Static analysis: Android Lint, Kotlin analysis, Swift analysis, dependency/SBOM and secret scan.
