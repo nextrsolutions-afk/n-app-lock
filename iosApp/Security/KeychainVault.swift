@@ -26,7 +26,16 @@ struct KeychainVault {
         insert[kSecValueData as String] = data
         insert[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         let status = SecItemAdd(insert as CFDictionary, nil)
-        guard status == errSecSuccess else { throw KeychainVaultError.unexpectedStatus(status) }
+        if status == errSecSuccess { return }
+        if status == errSecDuplicateItem {
+            // Another writer may have inserted the item after the initial update returned not found.
+            let retryStatus = SecItemUpdate(query as CFDictionary, update as CFDictionary)
+            guard retryStatus == errSecSuccess else {
+                throw KeychainVaultError.unexpectedStatus(retryStatus)
+            }
+            return
+        }
+        throw KeychainVaultError.unexpectedStatus(status)
     }
 
     func read(for key: String) throws -> Data? {
