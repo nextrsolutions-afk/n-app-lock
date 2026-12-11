@@ -195,9 +195,7 @@ private struct SettingsView: View {
             Section("App credential") {
                 LabeledContent(
                     "Local credential",
-                    value: credentialStore.hasCredential
-                        ? ((try? credentialStore.configuredKind())??.rawValue ?? "Configured")
-                        : "Not set"
+                    value: credentialDescription
                 )
                 Button(credentialStore.hasCredential ? "Change local credential" : "Set local credential") {
                     Task {
@@ -219,7 +217,8 @@ private struct SettingsView: View {
                         patternNodes = []
                         confirmationPatternNodes = []
                         credentialMessage = nil
-                        credentialKind = (try? credentialStore.configuredKind()) ?? .pin
+                        do { credentialKind = try credentialStore.configuredKind() ?? .pin }
+                        catch { credentialKind = .pin }
                         isCredentialEditorPresented = true
                     }
                 }
@@ -246,6 +245,12 @@ private struct SettingsView: View {
         .sheet(isPresented: $isCredentialEditorPresented) {
             credentialEditor
         }
+    }
+
+    private var credentialDescription: String {
+        guard credentialStore.hasCredential else { return "Not set" }
+        do { return try credentialStore.configuredKind()?.rawValue ?? "Configured" }
+        catch { return "Unavailable" }
     }
 
     @ViewBuilder
