@@ -39,7 +39,7 @@ jobs:
           ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:assembleRelease :app:lintRelease :app:testDebugUnitTest :shared:testAndroidHostTest
       - name: Upload lint diagnostics
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: n-app-lock-android-lint-report
           path: |
@@ -47,7 +47,7 @@ jobs:
             app/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt
           if-no-files-found: warn
       - name: Upload debug APK
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: n-app-lock-android-debug
           path: app/build/outputs/apk/debug/*.apk
