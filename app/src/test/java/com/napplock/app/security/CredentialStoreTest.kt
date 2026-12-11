@@ -1,6 +1,9 @@
 package com.napplock.app.security
 
 import com.napplock.shared.security.SecureVault
+import java.nio.ByteBuffer
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,6 +14,7 @@ class CredentialStoreTest {
         var failReads = false
         var failWrites = false
         fun putRaw(key: String, value: ByteArray) { values[key] = value.copyOf() }
+        fun getRaw(key: String): ByteArray? = values[key]?.copyOf()
         override fun write(key: String, value: ByteArray) {
             check(!failWrites) { "simulated vault write failure" }
             values[key] = value.copyOf()
@@ -117,5 +121,49 @@ class CredentialStoreTest {
         assertTrue(store.hasCredential())
         assertTrue(store.verify("5831"))
         assertTrue(store.currentType() == CredentialType.PIN)
+    }
+
+    @Test fun newCredentialUsesV3AndSixHundredThousandIterations() {
+        val vault = MemoryVault()
+        CredentialStore(vault).create(CredentialType.PASSWORD, "NappLock2026")
+        val record = requireNotNull(vault.getRaw("auth.credential.verifier.v2"))
+
+        assertTrue(record[0] == 3.toByte())
+        assertTrue(ByteBuffer.wrap(record, 2, Int.SIZE_BYTES).int == 600_000)
+    }
+
+    @Test fun existingV2CredentialRemainsVerifiable() {
+        val vault = MemoryVault()
+        val salt = ByteArray(16) { (it + 1).toByte() }
+        val spec = PBEKeySpec("5831".toCharArray(), salt, 210_000, 256)
+        val verifier = try {
+            SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        } finally {
+            spec.clearPassword()
+        }
+        val record = ByteBuffer.allocate(50)
+            .put(2.toByte())
+            .put(CredentialType.PIN.id)
+            .put(salt)
+            .put(verifier)
+            .array()
+        vault.putRaw("auth.credential.verifier.v2", record)
+
+        val store = CredentialStore(vault)
+        assertTrue(store.currentType() == CredentialType.PIN)
+        assertTrue(store.verify("5831"))
+        assertFalse(store.verify("5832"))
+    }
+
+    @Test fun v3RejectsUnexpectedIterationCount() {
+        val vault = MemoryVault()
+        val store = CredentialStore(vault)
+        store.create(CredentialType.PASSWORD, "NappLock2026")
+        val record = requireNotNull(vault.getRaw("auth.credential.verifier.v2"))
+        ByteBuffer.wrap(record, 2, Int.SIZE_BYTES).putInt(1)
+        vault.putRaw("auth.credential.verifier.v2", record)
+
+        assertFalse(store.verify("NappLock2026"))
+        assertTrue(runCatching { store.currentType() }.isFailure)
     }
 }
