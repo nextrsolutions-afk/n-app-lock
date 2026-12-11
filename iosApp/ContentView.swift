@@ -125,6 +125,14 @@ private struct MyAppsView: View {
 private struct SettingsView: View {
     @ObservedObject var manager: FamilyControlsManager
     @State private var authMessage: String?
+    @State private var isCredentialEditorPresented = false
+    @State private var credentialKind: LocalCredentialKind = .pin
+    @State private var credentialInput = ""
+    @State private var credentialConfirmation = ""
+    @State private var patternNodes: [Int] = []
+    @State private var confirmationPatternNodes: [Int] = []
+    @State private var credentialMessage: String?
+    private let credentialStore = LocalCredentialStore()
 
     var body: some View {
         List {
@@ -184,6 +192,44 @@ private struct SettingsView: View {
                     manager.clearActivity()
                 }
             }
+            Section("App credential") {
+                LabeledContent(
+                    "Local credential",
+                    value: credentialStore.hasCredential
+                        ? ((try? credentialStore.configuredKind())??.rawValue ?? "Configured")
+                        : "Not set"
+                )
+                Button(credentialStore.hasCredential ? "Change local credential" : "Set local credential") {
+                    Task {
+                        if credentialStore.hasCredential {
+                            let context = LAContext()
+                            do {
+                                let accepted = try await context.evaluatePolicy(
+                                    .deviceOwnerAuthentication,
+                                    localizedReason: "Authenticate before changing your N APP LOCK credential"
+                                )
+                                guard accepted else { return }
+                            } catch {
+                                credentialMessage = "Authentication failed. Your existing credential was not changed."
+                                return
+                            }
+                        }
+                        credentialInput = ""
+                        credentialConfirmation = ""
+                        patternNodes = []
+                        confirmationPatternNodes = []
+                        credentialMessage = nil
+                        credentialKind = (try? credentialStore.configuredKind()) ?? .pin
+                        isCredentialEditorPresented = true
+                    }
+                }
+                Text("PIN, Pattern and Password are stored as salted PBKDF2-SHA256 verifiers in the device-only Keychain. This credential protects N APP LOCK's own security settings; iOS app shielding itself is provided by Apple's Screen Time APIs.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                if let credentialMessage {
+                    Text(credentialMessage).font(.footnote).foregroundStyle(.red)
+                }
+            }
             Section("Advanced Security") {
                 Text("Intruder camera capture and device-admin controls are not included. iOS only exposes Apple's authorized Screen Time controls.")
                     .font(.footnote)
@@ -197,5 +243,117 @@ private struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $isCredentialEditorPresented) {
+            credentialEditor
+        }
+    }
+
+    @ViewBuilder
+    private var credentialEditor: some View {
+        NavigationStack {
+            Form {
+                Section("Choose security method") {
+                    Picker("Credential type", selection: $credentialKind) {
+                        ForEach(LocalCredentialKind.allCases) { kind in
+                            Text(kind.rawValue).tag(kind)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                }
+                if credentialKind == .pattern {
+                    Section("Create pattern") {
+                        Text("Tap 4–9 different nodes in order.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                        CredentialPatternGrid(nodes: $patternNodes)
+                        Text("Confirm pattern")
+                            .font(.headline)
+                        CredentialPatternGrid(nodes: $confirmationPatternNodes)
+                    }
+                } else {
+                    Section("Create credential") {
+                        SecureField(credentialKind == .pin ? "4–6 digit PIN" : "New password", text: $credentialInput)
+                            .textContentType(.newPassword)
+                            .keyboardType(credentialKind == .pin ? .numberPad : .default)
+                        SecureField("Confirm credential", text: $credentialConfirmation)
+                            .textContentType(.newPassword)
+                            .keyboardType(credentialKind == .pin ? .numberPad : .default)
+                    }
+                }
+                Section {
+                    Button("Save credential") {
+                        let first = credentialKind == .pattern
+                            ? patternNodes.map(String.init).joined()
+                            : credentialInput
+                        let second = credentialKind == .pattern
+                            ? confirmationPatternNodes.map(String.init).joined()
+                            : credentialConfirmation
+                        guard first == second else {
+                            credentialMessage = "The two entries do not match."
+                            return
+                        }
+                        do {
+                            try credentialStore.save(first, kind: credentialKind)
+                            credentialMessage = "Credential saved securely."
+                            isCredentialEditorPresented = false
+                        } catch {
+                            credentialMessage = error.localizedDescription
+                        }
+                    }
+                    .disabled(
+                        credentialKind == .pattern
+                            ? patternNodes.count < 4 || confirmationPatternNodes.count < 4
+                            : credentialInput.isEmpty || credentialConfirmation.isEmpty
+                    )
+                }
+            }
+            .navigationTitle("App Security")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { isCredentialEditorPresented = false }
+                }
+            }
+        }
+    }
+}
+
+private struct CredentialPatternGrid: View {
+    @Binding var nodes: [Int]
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 18), count: 3)
+
+    var body: some View {
+        VStack(spacing: 12) {
+            LazyVGrid(columns: columns, spacing: 12) {
+                ForEach(1...9, id: \\.self) { node in
+                    Button {
+                        if nodes.contains(node) {
+                            nodes.removeAll { $0 == node }
+                        } else if nodes.count < 9 {
+                            nodes.append(node)
+                        }
+                    } label: {
+                        ZStack {
+                            Circle()
+                                .fill(nodes.contains(node) ? Color.mint : Color.white.opacity(0.08))
+                                .frame(width: 52, height: 52)
+                            Text(nodes.contains(node) ? "\\(nodes.firstIndex(of: node)! + 1)" : "•")
+                                .font(.title2.bold())
+                                .foregroundStyle(nodes.contains(node) ? .black : .white)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Pattern node \\(node)")
+                }
+            }
+            HStack {
+                Text("\\(nodes.count) of 9 nodes selected")
+                    .font(.footnote).foregroundStyle(.secondary)
+                Spacer()
+                Button("Clear") { nodes.removeAll() }
+                    .font(.footnote)
+            }
+        }
+        .padding(.vertical, 8)
     }
 }
