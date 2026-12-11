@@ -38,13 +38,18 @@ struct ProtectionPickerView: View {
                     }
                 }
             }
-            .disabled(!manager.isAuthorized)
+            .disabled(!manager.isAuthorized || !manager.secureStorageAvailable)
             .buttonStyle(.bordered)
 
             Button("Apply selected shields") { manager.applySelectedShields() }
-                .disabled(!manager.isAuthorized || !manager.protectionEnabled)
+                .disabled(!manager.isAuthorized || !manager.protectionEnabled || !manager.secureStorageAvailable)
                 .buttonStyle(.bordered)
 
+            if !manager.secureStorageAvailable {
+                Text("Secure local storage is unavailable. App selection changes are blocked until Keychain access is restored.")
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+            }
             if let errorMessage {
                 Text(errorMessage).font(.footnote).foregroundStyle(.red)
             }
