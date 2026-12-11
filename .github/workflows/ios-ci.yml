@@ -30,11 +30,11 @@ jobs:
           set -euxo pipefail
           ./gradlew --version
           ./gradlew --no-daemon --stacktrace :shared:linkDebugFrameworkIosSimulatorArm64
-      - name: Build iOS app for simulator
+      - name: Build iOS app for Apple Silicon simulator
         run: |
           set -euxo pipefail
           xcodebuild -version
-          xcodebuild -project iosApp/NAppLock.xcodeproj -scheme NAppLock -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath iosApp/build/DerivedData CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -project iosApp/NAppLock.xcodeproj -scheme NAppLock -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath iosApp/build/DerivedData -arch arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
       - name: Upload iOS simulator app
         uses: actions/upload-artifact@v6
         with:
