@@ -301,7 +301,7 @@ private struct SettingsView: View {
                 }
                 if credentialKind == .pattern {
                     Section("Create pattern") {
-                        Text("Tap 4–9 different nodes in order.")
+                        Text("Swipe across 4–9 different nodes in order. Skipped nodes between two points are added automatically.")
                             .font(.footnote).foregroundStyle(.secondary)
                         CredentialPatternGrid(nodes: $patternNodes)
                         Text("Confirm pattern")
@@ -400,7 +400,7 @@ struct CredentialPatternGrid: View {
                     let column = min(2, max(0, Int(x * 3)))
                     let row = min(2, max(0, Int(y * 3)))
                     let node = row * 3 + column + 1
-                    if !nodes.contains(node) && nodes.count < 9 { nodes.append(node) }
+                    appendNodeWithIntermediates(node)
                 })
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -409,6 +409,34 @@ struct CredentialPatternGrid: View {
             Button("Clear pattern") { nodes.removeAll() }.font(.footnote)
         }
         .padding(.vertical, 8)
+    }
+
+    private func appendNodeWithIntermediates(_ node: Int) {
+        guard (1...9).contains(node), !nodes.contains(node), nodes.count < 9 else { return }
+        if let previous = nodes.last {
+            let previousRow = (previous - 1) / 3
+            let previousColumn = (previous - 1) % 3
+            let nextRow = (node - 1) / 3
+            let nextColumn = (node - 1) % 3
+            let rowDelta = nextRow - previousRow
+            let columnDelta = nextColumn - previousColumn
+            let divisor = greatestCommonDivisor(abs(rowDelta), abs(columnDelta))
+            if divisor > 1 {
+                for step in 1..<divisor {
+                    let row = previousRow + (rowDelta / divisor) * step
+                    let column = previousColumn + (columnDelta / divisor) * step
+                    let intermediate = row * 3 + column + 1
+                    if !nodes.contains(intermediate), nodes.count < 9 {
+                        nodes.append(intermediate)
+                    }
+                }
+            }
+        }
+        if nodes.count < 9 { nodes.append(node) }
+    }
+
+    private func greatestCommonDivisor(_ lhs: Int, _ rhs: Int) -> Int {
+        rhs == 0 ? lhs : greatestCommonDivisor(rhs, lhs % rhs)
     }
 
     private func point(for node: Int, in size: CGSize) -> CGPoint {
