@@ -55,6 +55,7 @@ class ProtectionService : Service() {
     private var failedAttempts = 0
     private var blockedUntil = 0L
     private var lockoutBootCount = -1
+    @Volatile private var lockoutStateAvailable = false
     private var screenReceiverRegistered = false
 
     private val screenStateReceiver = object : BroadcastReceiver() {
@@ -161,10 +162,12 @@ class ProtectionService : Service() {
             nowElapsed = SystemClock.elapsedRealtime()
         )
         // Persist the new boot identity and rebased deadline before accepting attempts.
-        securityPrefs.edit()
+        val lockoutStatePersisted = securityPrefs.edit()
             .putInt("lockout_boot_count", lockoutBootCount)
             .putLong("blocked_until_elapsed", blockedUntil)
             .commit()
+        // Fail closed if reboot identity or the restored lockout cannot be durably established.
+        lockoutStateAvailable = lockoutBootCount >= 0 && lockoutStatePersisted
         startForeground(NOTIFICATION_ID, buildNotification())
 
         // Register exactly once and include unlock-after-keyguard so a fresh
@@ -195,7 +198,7 @@ class ProtectionService : Service() {
                 val target = intent?.getStringExtra(EXTRA_TARGET_PACKAGE)
                 val protected = getSharedPreferences(PREFS, MODE_PRIVATE)
                     .getStringSet(PROTECTED_APPS, emptySet()).orEmpty()
-                if (!target.isNullOrBlank() && target == lockedPackage && target in protected && lockView != null) {
+                if (lockoutStateAvailable && !target.isNullOrBlank() && target == lockedPackage && target in protected && lockView != null) {
                     SecurityHistory.record(this, "Biometric accepted", target)
                     unlockedPackage = target
                     val timeoutSeconds = getSharedPreferences(PREFS, MODE_PRIVATE)
@@ -248,7 +251,8 @@ class ProtectionService : Service() {
             CredentialStore(AndroidKeystoreVault(this)).currentType()
         }
         val credentialUnavailable = credentialTypeResult.isFailure || credentialTypeResult.getOrNull() == null
-        var unlockUnavailable = credentialUnavailable
+        val lockoutUnavailable = !lockoutStateAvailable
+        var unlockUnavailable = credentialUnavailable || lockoutUnavailable
         // PIN is only a harmless layout placeholder here. All unlock methods are
         // disabled below unless a valid stored credential type was read.
         val credentialType = credentialTypeResult.getOrNull() ?: CredentialType.PIN
@@ -258,10 +262,12 @@ class ProtectionService : Service() {
             BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
                 BiometricManager.BIOMETRIC_SUCCESS
         }.getOrDefault(false)
-        val fingerprintFirst = !credentialUnavailable && biometricEnabled && biometricAvailable
+        val fingerprintFirst = !credentialUnavailable && !lockoutUnavailable && biometricEnabled && biometricAvailable
         val subtitle = TextView(this).apply {
             text = if (credentialUnavailable) {
                 "Saved credential is unavailable. Open N APP LOCK and use secure recovery. App access remains locked."
+            } else if (lockoutUnavailable) {
+                "Security lockout state could not be verified or saved. App access remains locked. Reopen N APP LOCK and use secure recovery if this continues."
             } else if (fingerprintFirst) "Verify with your strong biometric first, or use your credential."
                 else when (credentialType) {
                     CredentialType.PIN -> "Enter your 4–6 digit app PIN."
@@ -325,14 +331,14 @@ class ProtectionService : Service() {
             }, matchParams())
         }
         val error = TextView(this).apply {
-            text = if (credentialUnavailable) "Credential storage could not be read. Do not reinstall or clear app data; use secure recovery from N APP LOCK Settings." else ""
+            text = if (credentialUnavailable) "Credential storage could not be read. Do not reinstall or clear app data; use secure recovery from N APP LOCK Settings." else if (lockoutUnavailable) "Security lockout state is unavailable. Unlock is disabled to protect your apps." else ""
             setTextColor(0xFFFF7777.toInt())
             gravity = Gravity.CENTER
         }
         val unlock = Button(this).apply {
             text = "Unlock app"
             setFilterTouchesWhenObscured(true)
-            visibility = if (fingerprintFirst || credentialUnavailable) android.view.View.GONE else android.view.View.VISIBLE
+            visibility = if (fingerprintFirst || credentialUnavailable || lockoutUnavailable) android.view.View.GONE else android.view.View.VISIBLE
             setOnClickListener {
                 if (unlockUnavailable) {
                     error.text = "Secure credential state is unavailable. App remains locked; use secure recovery from N APP LOCK Settings."
@@ -415,7 +421,7 @@ class ProtectionService : Service() {
         }
         val biometric = Button(this).apply {
             text = "Unlock with biometric"
-            visibility = if (fingerprintFirst && !credentialUnavailable) android.view.View.VISIBLE else android.view.View.GONE
+            visibility = if (fingerprintFirst && !credentialUnavailable && !lockoutUnavailable) android.view.View.VISIBLE else android.view.View.GONE
             setOnClickListener {
                 if (unlockUnavailable) {
                     error.text = "Secure credential state is unavailable. App remains locked; use secure recovery from N APP LOCK Settings."
@@ -430,7 +436,7 @@ class ProtectionService : Service() {
         }
         val pinFallback = Button(this).apply {
             text = "Use app credential instead"
-            visibility = if (fingerprintFirst && !credentialUnavailable) android.view.View.VISIBLE else android.view.View.GONE
+            visibility = if (fingerprintFirst && !credentialUnavailable && !lockoutUnavailable) android.view.View.VISIBLE else android.view.View.GONE
             setOnClickListener {
                 credentialInput.visibility = if (credentialType == CredentialType.PATTERN) android.view.View.GONE else android.view.View.VISIBLE
                 patternGrid.visibility = if (credentialType == CredentialType.PATTERN) android.view.View.VISIBLE else android.view.View.GONE
