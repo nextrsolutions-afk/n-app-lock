@@ -467,7 +467,7 @@ class ProtectionService : Service() {
             addView(error, matchParams())
             addView(unlock, matchParams())
             addView(recoveryHint, matchParams())
-            if (fingerprintFirst || credentialUnavailable) {
+            if (fingerprintFirst || credentialUnavailable || lockoutUnavailable) {
                 credentialInput.visibility = android.view.View.GONE
                 patternGrid.visibility = android.view.View.GONE
                 patternText.visibility = android.view.View.GONE
