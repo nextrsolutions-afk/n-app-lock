@@ -15,6 +15,7 @@ enum LocalCredentialError: LocalizedError {
     case randomGenerationFailed
     case derivationFailed
     case noCredential
+    case lockedOut(Int)
 
     var errorDescription: String? {
         switch self {
@@ -22,6 +23,7 @@ enum LocalCredentialError: LocalizedError {
         case .randomGenerationFailed: return "Could not generate secure random data."
         case .derivationFailed: return "Could not create the credential verifier."
         case .noCredential: return "No app credential has been configured."
+        case .lockedOut(let seconds): return "Too many attempts. Try again in about \\(seconds) seconds."
         }
     }
 }
@@ -34,10 +36,18 @@ private struct LocalCredentialRecord: Codable {
     let iterations: Int
 }
 
+private struct CredentialFailureState: Codable {
+    var failureCount = 0
+    var lockoutDuration: TimeInterval = 0
+    var lockoutStartedUptime: TimeInterval = 0
+    var bootEpoch: TimeInterval = 0
+}
+
 /// Stores only a salted PBKDF2 verifier in the device-only Keychain. The raw credential is never persisted.
 struct LocalCredentialStore {
     private let vault = KeychainVault()
     private let recordKey = "n_app_lock.local_credential.v1"
+    private let failureKey = "n_app_lock.local_credential_failures.v1"
     private let iterations = 600_000
     private let saltLength = 16
     private let verifierLength = 32
@@ -72,6 +82,7 @@ struct LocalCredentialStore {
 
     func verify(_ value: String) throws -> Bool {
         guard let data = try vault.read(for: recordKey) else { throw LocalCredentialError.noCredential }
+        try enforceLockout()
         let record = try decodeRecord(data)
         try Self.validate(value, kind: record.kind)
         let candidate = try Self.derive(
@@ -85,7 +96,56 @@ struct LocalCredentialStore {
         for index in candidate.indices {
             difference |= candidate[index] ^ record.verifier[index]
         }
-        return difference == 0
+        if difference == 0 {
+            try vault.delete(for: failureKey)
+            return true
+        }
+        try recordFailedAttempt()
+        return false
+    }
+
+    private func enforceLockout() throws {
+        guard let data = try vault.read(for: failureKey) else { return }
+        var state = try JSONDecoder().decode(CredentialFailureState.self, from: data)
+        guard state.lockoutDuration > 0 else { return }
+        let uptime = ProcessInfo.processInfo.systemUptime
+        let bootEpoch = Date().timeIntervalSince1970 - uptime
+        if abs(bootEpoch - state.bootEpoch) > 10 {
+            // A reboot restarts the current tier's full interval; changing the wall clock cannot shorten it.
+            state.lockoutStartedUptime = uptime
+            state.bootEpoch = bootEpoch
+            try vault.write(try JSONEncoder().encode(state), for: failureKey)
+            throw LocalCredentialError.lockedOut(Int(ceil(state.lockoutDuration)))
+        }
+        let remaining = state.lockoutDuration - (uptime - state.lockoutStartedUptime)
+        if remaining > 0 {
+            throw LocalCredentialError.lockedOut(Int(ceil(remaining)))
+        }
+        try vault.delete(for: failureKey)
+    }
+
+    private func recordFailedAttempt() throws {
+        var state: CredentialFailureState
+        if let data = try vault.read(for: failureKey) {
+            state = try JSONDecoder().decode(CredentialFailureState.self, from: data)
+        } else {
+            state = CredentialFailureState()
+        }
+        state.failureCount += 1
+        let duration: TimeInterval
+        switch state.failureCount {
+        case 5...7: duration = 60
+        case 8...9: duration = 5 * 60
+        case 10...11: duration = 30 * 60
+        case 12...: duration = 24 * 60 * 60
+        default: duration = 0
+        }
+        if duration > 0 {
+            state.lockoutDuration = duration
+            state.lockoutStartedUptime = ProcessInfo.processInfo.systemUptime
+            state.bootEpoch = Date().timeIntervalSince1970 - state.lockoutStartedUptime
+        }
+        try vault.write(try JSONEncoder().encode(state), for: failureKey)
     }
 
     private func decodeRecord(_ data: Data) throws -> LocalCredentialRecord {
