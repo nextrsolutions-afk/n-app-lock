@@ -366,40 +366,53 @@ private struct SettingsView: View {
 private struct CredentialPatternGrid: View {
     @Binding var nodes: [Int]
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 18), count: 3)
-
     var body: some View {
-        VStack(spacing: 12) {
-            LazyVGrid(columns: columns, spacing: 12) {
-                ForEach(1...9, id: \.self) { node in
-                    Button {
-                        if nodes.contains(node) {
-                            nodes.removeAll { $0 == node }
-                        } else if nodes.count < 9 {
-                            nodes.append(node)
+        VStack(spacing: 10) {
+            GeometryReader { geometry in
+                let side = min(geometry.size.width, 240)
+                ZStack {
+                    Canvas { context, size in
+                        guard nodes.count > 1 else { return }
+                        var path = Path()
+                        for (index, node) in nodes.enumerated() {
+                            let point = point(for: node, in: size)
+                            if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
                         }
-                    } label: {
-                        ZStack {
-                            Circle()
-                                .fill(nodes.contains(node) ? Color.mint : Color.white.opacity(0.08))
-                                .frame(width: 52, height: 52)
-                            Text(nodes.contains(node) ? "\\(nodes.firstIndex(of: node)! + 1)" : "•")
-                                .font(.title2.bold())
-                                .foregroundStyle(nodes.contains(node) ? .black : .white)
-                        }
+                        context.stroke(path, with: .color(.mint), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Pattern node \\(node)")
+                    ForEach(1...9, id: \.self) { node in
+                        let point = point(for: node, in: CGSize(width: side, height: side))
+                        ZStack {
+                            Circle().fill(nodes.contains(node) ? Color.mint : Color.white.opacity(0.10)).frame(width: 42, height: 42)
+                            Text(nodes.contains(node) ? "\(nodes.firstIndex(of: node)! + 1)" : "•")
+                                .font(.title2.bold()).foregroundStyle(nodes.contains(node) ? .black : .white)
+                        }
+                        .position(point)
+                        .accessibilityLabel("Pattern node \(node)")
+                    }
                 }
+                .frame(width: side, height: side)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .local).onChanged { value in
+                    let x = value.location.x / side
+                    let y = value.location.y / side
+                    guard (0...1).contains(x), (0...1).contains(y) else { return }
+                    let column = min(2, max(0, Int(x * 3)))
+                    let row = min(2, max(0, Int(y * 3)))
+                    let node = row * 3 + column + 1
+                    if !nodes.contains(node) && nodes.count < 9 { nodes.append(node) }
+                })
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            HStack {
-                Text("\\(nodes.count) of 9 nodes selected")
-                    .font(.footnote).foregroundStyle(.secondary)
-                Spacer()
-                Button("Clear") { nodes.removeAll() }
-                    .font(.footnote)
-            }
+            .frame(height: 240)
+            Text("\(nodes.count) of 9 nodes selected").font(.footnote).foregroundStyle(.secondary)
+            Button("Clear pattern") { nodes.removeAll() }.font(.footnote)
         }
         .padding(.vertical, 8)
     }
-}
+
+    private func point(for node: Int, in size: CGSize) -> CGPoint {
+        CGPoint(x: size.width * (CGFloat((node - 1) % 3) + 0.5) / 3,
+                y: size.height * (CGFloat((node - 1) / 3) + 0.5) / 3)
+    }
+}\n
