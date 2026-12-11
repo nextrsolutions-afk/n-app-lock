@@ -23,7 +23,7 @@ enum LocalCredentialError: LocalizedError {
         case .randomGenerationFailed: return "Could not generate secure random data."
         case .derivationFailed: return "Could not create the credential verifier."
         case .noCredential: return "No app credential has been configured."
-        case .lockedOut(let seconds): return "Too many attempts. Try again in about \\(seconds) seconds."
+        case .lockedOut(let seconds): return "Too many attempts. Try again in about \(seconds) seconds."
         }
     }
 }
