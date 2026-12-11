@@ -4,6 +4,7 @@ import Security
 enum KeychainVaultError: Error {
     case unexpectedStatus(OSStatus)
     case invalidData
+    case unavailable
 }
 
 struct KeychainVault {
