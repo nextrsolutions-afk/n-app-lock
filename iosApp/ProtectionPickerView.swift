@@ -9,6 +9,8 @@ struct ProtectionPickerView: View {
     @State private var pickerWasPresented = false
     @State private var draftSelection = FamilyActivitySelection()
     @State private var errorMessage: String?
+    @State private var isCredentialChallengePresented = false
+    private let credentialStore = LocalCredentialStore()
 
     var body: some View {
         VStack(spacing: 16) {
@@ -21,21 +23,10 @@ struct ProtectionPickerView: View {
             .buttonStyle(.borderedProminent)
 
             Button("Choose apps and websites") {
-                Task {
-                    let context = LAContext()
-                    do {
-                        let accepted = try await context.evaluatePolicy(
-                            .deviceOwnerAuthentication,
-                            localizedReason: "Authenticate before changing your protected app list"
-                        )
-                        if accepted {
-                            draftSelection = manager.selection
-                            pickerWasPresented = true
-                            isPickerPresented = true
-                        }
-                    } catch {
-                        errorMessage = "Authentication cancelled or failed. Your protected app list was not changed."
-                    }
+                if credentialStore.hasCredential {
+                    isCredentialChallengePresented = true
+                } else {
+                    authenticateAndOpenPicker()
                 }
             }
             .disabled(!manager.isAuthorized || !manager.secureStorageAvailable)
@@ -55,6 +46,12 @@ struct ProtectionPickerView: View {
             }
         }
         .familyActivityPicker(isPresented: $isPickerPresented, selection: $draftSelection)
+        .sheet(isPresented: $isCredentialChallengePresented) {
+            CredentialChallengeView {
+                isCredentialChallengePresented = false
+                authenticateAndOpenPicker()
+            }
+        }
         .onChange(of: isPickerPresented) { presented in
             guard !presented && pickerWasPresented else { return }
             pickerWasPresented = false
@@ -68,5 +65,24 @@ struct ProtectionPickerView: View {
             }
         }
         .padding()
+    }
+
+    private func authenticateAndOpenPicker() {
+        Task {
+            let context = LAContext()
+            do {
+                let accepted = try await context.evaluatePolicy(
+                    .deviceOwnerAuthentication,
+                    localizedReason: "Authenticate before changing your protected app list"
+                )
+                if accepted {
+                    draftSelection = manager.selection
+                    pickerWasPresented = true
+                    isPickerPresented = true
+                }
+            } catch {
+                errorMessage = "Authentication cancelled or failed. Your protected app list was not changed."
+            }
+        }
     }
 }
