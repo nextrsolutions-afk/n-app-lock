@@ -15,10 +15,17 @@ object LockoutClockPolicy {
     ): Long {
         val duration = PinLockoutPolicy.durationMillis(failedAttempts)
         if (duration == 0L) return 0L
-        return if (savedBootCount == currentBootCount) {
-            if (savedDeadlineElapsed > nowElapsed) savedDeadlineElapsed else 0L
-        } else {
-            nowElapsed + duration
+
+        // An unavailable boot counter must never make an old elapsed deadline
+        // look trustworthy. Conservatively restart the active escalation tier.
+        if (currentBootCount < 0 || savedBootCount != currentBootCount) {
+            return saturatingAdd(nowElapsed, duration)
         }
+
+        return if (savedDeadlineElapsed > nowElapsed) savedDeadlineElapsed else 0L
     }
+
+    private fun saturatingAdd(base: Long, increment: Long): Long =
+        if (increment > 0L && base > Long.MAX_VALUE - increment) Long.MAX_VALUE
+        else base + increment
 }
