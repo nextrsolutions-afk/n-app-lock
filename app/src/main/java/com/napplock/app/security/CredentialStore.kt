@@ -120,13 +120,19 @@ class CredentialStore(
                 salt.fill(0)
                 throw error
             }
-            return try {
+            val matched = try {
                 MessageDigest.isEqual(expected, actual)
             } finally {
                 salt.fill(0)
                 expected.fill(0)
                 actual.fill(0)
             }
+            // Upgrade a valid legacy V2 verifier immediately after successful
+            // authentication. A failed write leaves the old verifier intact.
+            if (matched && record[0] == FORMAT_VERSION_V2) {
+                runCatching { create(type, value) }
+            }
+            return matched
         } finally {
             record.fill(0)
         }
