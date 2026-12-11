@@ -7,7 +7,6 @@ import android.graphics.Path
 import android.graphics.Color
 import android.view.MotionEvent
 import android.view.View
-import kotlin.math.abs
 import kotlin.math.min
 
 /**
@@ -163,28 +162,10 @@ class PatternInputView(context: Context) : View(context) {
     }
 
     private fun appendNodeWithIntermediates(node: Int) {
-        if (node in selected) return
-        val previous = selected.lastOrNull()
-        if (previous != null) {
-            val row1 = (previous - 1) / 3
-            val col1 = (previous - 1) % 3
-            val row2 = (node - 1) / 3
-            val col2 = (node - 1) % 3
-            val rowDelta = row2 - row1
-            val colDelta = col2 - col1
-            val divisor = gcd(abs(rowDelta), abs(colDelta))
-            if (divisor > 1) {
-                for (step in 1 until divisor) {
-                    val row = row1 + rowDelta / divisor * step
-                    val column = col1 + colDelta / divisor * step
-                    val intermediate = row * 3 + column + 1
-                    if (intermediate !in selected) selected.add(intermediate)
-                }
-            }
+        val next = PatternSequencePolicy.append(selected, node)
+        if (next != selected) {
+            selected.clear()
+            selected.addAll(next)
         }
-        selected.add(node)
     }
-
-    private fun gcd(a: Int, b: Int): Int =
-        if (b == 0) a else gcd(b, a % b)
 }
