@@ -111,6 +111,7 @@ struct LocalCredentialStore {
     private func enforceLockout() throws {
         guard let data = try vault.read(for: failureKey) else { return }
         var state = try JSONDecoder().decode(CredentialFailureState.self, from: data)
+        try Self.validateFailureState(state)
         guard state.lockoutDuration > 0 else { return }
         let uptime = ProcessInfo.processInfo.systemUptime
         let bootEpoch = Date().timeIntervalSince1970 - uptime
@@ -135,6 +136,7 @@ struct LocalCredentialStore {
         var state: CredentialFailureState
         if let data = try vault.read(for: failureKey) {
             state = try JSONDecoder().decode(CredentialFailureState.self, from: data)
+            try Self.validateFailureState(state)
         } else {
             state = CredentialFailureState()
         }
@@ -154,6 +156,21 @@ struct LocalCredentialStore {
             state.bootEpoch = Date().timeIntervalSince1970 - state.lockoutStartedUptime
         }
         try vault.write(try JSONEncoder().encode(state), for: failureKey)
+    }
+
+    private static func validateFailureState(_ state: CredentialFailureState) throws {
+        let allowedDurations: Set<TimeInterval> = [0, 60, 5 * 60, 30 * 60, 24 * 60 * 60]
+        guard (0...12).contains(state.failureCount),
+              allowedDurations.contains(state.lockoutDuration),
+              state.lockoutStartedUptime.isFinite,
+              state.lockoutStartedUptime >= 0,
+              state.bootEpoch.isFinite,
+              state.bootEpoch >= 0,
+              (state.lockoutDuration == 0 ||
+                (state.lockoutStartedUptime > 0 && state.bootEpoch > 0)) else {
+            // Corrupt lockout state must never be interpreted as zero failures.
+            throw KeychainVaultError.invalidData
+        }
     }
 
     private func decodeRecord(_ data: Data) throws -> LocalCredentialRecord {
