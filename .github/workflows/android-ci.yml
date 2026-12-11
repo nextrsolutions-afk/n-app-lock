@@ -36,7 +36,7 @@ jobs:
         run: |
           set -euxo pipefail
           ./gradlew --version
-          ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :shared:testAndroidHostTest
+          ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:assembleRelease :app:lintRelease :app:testDebugUnitTest :shared:testAndroidHostTest
       - name: Upload debug APK
         uses: actions/upload-artifact@v6
         with:
