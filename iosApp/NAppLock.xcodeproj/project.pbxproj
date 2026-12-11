@@ -12,6 +12,7 @@
         A10000000000000000000004 /* FamilyControlsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000004 /* FamilyControlsManager.swift */; };
         A10000000000000000000005 /* KeychainVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000005 /* KeychainVault.swift */; };
         A10000000000000000000006 /* LocalCredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000008 /* LocalCredentialStore.swift */; };
+        A10000000000000000000007 /* CredentialChallengeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000009 /* CredentialChallengeView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -23,6 +24,7 @@
         B10000000000000000000006 /* NAppLock.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = NAppLock.entitlements; sourceTree = "<group>"; };
         B10000000000000000000007 /* NAppLock.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NAppLock.app; sourceTree = BUILT_PRODUCTS_DIR; };
         B10000000000000000000008 /* LocalCredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Security/LocalCredentialStore.swift; sourceTree = "<group>"; };
+        B10000000000000000000009 /* CredentialChallengeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Security/CredentialChallengeView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -40,6 +42,7 @@
                 B10000000000000000000005 /* KeychainVault.swift */,
                 B10000000000000000000006 /* NAppLock.entitlements */,
                 B10000000000000000000008 /* LocalCredentialStore.swift */,
+                B10000000000000000000009 /* CredentialChallengeView.swift */,
                 D10000000000000000000002 /* Products */,
             );
             sourceTree = "<group>";
@@ -106,6 +109,7 @@
                 A10000000000000000000004 /* FamilyControlsManager.swift in Sources */,
                 A10000000000000000000005 /* KeychainVault.swift in Sources */,
                 A10000000000000000000006 /* LocalCredentialStore.swift in Sources */,
+                A10000000000000000000007 /* CredentialChallengeView.swift in Sources */,
             );
             runOnlyForDeploymentPostprocessing = 0;
         };
