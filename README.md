@@ -61,12 +61,17 @@ iOS does not allow an ordinary third-party app to intercept arbitrary app launch
 
 ## Verification status
 
-CI is the source of truth for build/test status. As of 2026-12-10, the latest observed Android and iOS workflows both reported failure. GitHub returned no job steps or downloadable logs, so the failure cause is not verified; the current branch must not be described as build- or test-passing. Check the latest runs here:
+CI is the source of truth for build/test status. On source commit `6a6aa844a1565e95847eff92777c5cc10f1bbbec`, both automated workflows completed successfully on 2026-12-10:
+- Android workflow run `48510119237`: Android build and test steps succeeded; debug APK artifact upload succeeded.
+- iOS workflow run `48510119223`: shared framework build, iOS simulator app build and artifact upload succeeded.
 
-- [Android CI](https://github.com/nextrsolutions-afk/n-app-lock/actions/workflows/android-ci.yml)
-- [iOS CI](https://github.com/nextrsolutions-afk/n-app-lock/actions/workflows/ios-ci.yml)
+The Android artifact is `n-app-lock-android-debug`; the iOS artifact is `n-app-lock-ios-simulator`. These are CI artifacts, not store-signed release packages. CI success does not prove all features work on every physical device, nor does it prove Apple distribution entitlement approval or store policy acceptance.
 
-A successful Android workflow builds both debug and minified release variants and produces a debug APK artifact. A CI simulator build does not prove that all features work on a physical device. Before release, test app switching, lock timing, screen-off/on, permission revocation, reboot, lockout, and OEM battery behavior on supported Android devices; test authorization, selection, shields, and entitlement behavior on iOS devices.
+Physical-device testing has been reported by the project owner. Continue recording the exact device model, Android/iOS version, app build commit, test scenario and result for each manual verification. Do not mark a device-specific issue resolved without reproducing the fix on the affected device.
+
+## Samsung Secure Folder installation note
+
+Samsung Secure Folder is a separate Android user/profile space. An app installed from inside Secure Folder can appear only inside that protected profile and remain separate from the normal phone profile, even when the package name is identical. To install N APP LOCK in the normal profile, leave Secure Folder, download the APK using the normal phone browser or My Files app, then open the APK from the normal profile's Downloads folder and approve installation. If Android reports that the package is already installed for another user/profile, check the Secure Folder app list and install/enable the normal-profile copy from the normal profile. Do not disable Android security protections to force installation.
 
 ## Remaining engineering work
 
