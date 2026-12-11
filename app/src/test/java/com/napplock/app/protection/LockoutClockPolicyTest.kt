@@ -35,4 +35,18 @@ class LockoutClockPolicyTest {
             LockoutClockPolicy.restoreDeadline(4, 12, 13, 0L, 100_000L)
         )
     }
+
+    @Test fun unavailableBootIdentityRestartsActiveLockout() {
+        assertEquals(
+            130_000L,
+            LockoutClockPolicy.restoreDeadline(5, -1, -1, 999_999L, 100_000L)
+        )
+    }
+
+    @Test fun rebootDeadlineSaturatesInsteadOfOverflowing() {
+        assertEquals(
+            Long.MAX_VALUE,
+            LockoutClockPolicy.restoreDeadline(5, 12, 13, 0L, Long.MAX_VALUE - 10_000L)
+        )
+    }
 }
