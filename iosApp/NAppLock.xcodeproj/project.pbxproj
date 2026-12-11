@@ -11,6 +11,7 @@
         A10000000000000000000003 /* ProtectionPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000003 /* ProtectionPickerView.swift */; };
         A10000000000000000000004 /* FamilyControlsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000004 /* FamilyControlsManager.swift */; };
         A10000000000000000000005 /* KeychainVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000005 /* KeychainVault.swift */; };
+        A10000000000000000000006 /* LocalCredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000008 /* LocalCredentialStore.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -21,6 +22,7 @@
         B10000000000000000000005 /* KeychainVault.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Security/KeychainVault.swift; sourceTree = "<group>"; };
         B10000000000000000000006 /* NAppLock.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = NAppLock.entitlements; sourceTree = "<group>"; };
         B10000000000000000000007 /* NAppLock.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NAppLock.app; sourceTree = BUILT_PRODUCTS_DIR; };
+        B10000000000000000000008 /* LocalCredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Security/LocalCredentialStore.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -37,6 +39,7 @@
                 B10000000000000000000004 /* FamilyControlsManager.swift */,
                 B10000000000000000000005 /* KeychainVault.swift */,
                 B10000000000000000000006 /* NAppLock.entitlements */,
+                B10000000000000000000008 /* LocalCredentialStore.swift */,
                 D10000000000000000000002 /* Products */,
             );
             sourceTree = "<group>";
@@ -102,6 +105,7 @@
                 A10000000000000000000003 /* ProtectionPickerView.swift in Sources */,
                 A10000000000000000000004 /* FamilyControlsManager.swift in Sources */,
                 A10000000000000000000005 /* KeychainVault.swift in Sources */,
+                A10000000000000000000006 /* LocalCredentialStore.swift in Sources */,
             );
             runOnlyForDeploymentPostprocessing = 0;
         };
