@@ -296,7 +296,7 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
                     authScope.launch {
                         val (valid, remaining) = withContext(Dispatchers.IO) {
                             val wait = PinConfirmationThrottle.remainingLockoutMillis(context)
-                            if (wait > 0L) false to wait
+                            if (wait != 0L) false to wait
                             else {
                                 val accepted = runCatching {
                                     CredentialStore(AndroidKeystoreVault(context)).verify(candidate)
@@ -641,8 +641,11 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                                         val store = CredentialStore(AndroidKeystoreVault(context))
                                         if (changingExistingPin) {
                                             val wait = PinConfirmationThrottle.remainingLockoutMillis(context)
-                                            if (wait > 0L) {
-                                                throw IllegalArgumentException("Too many attempts. Try again in ${(wait / 60_000L).coerceAtLeast(1)} minute(s).")
+                                            if (wait != 0L) {
+                                                throw IllegalArgumentException(
+                                                    if (wait < 0L) "Security lockout state could not be read or saved. Credential was not changed."
+                                                    else "Too many attempts. Try again in ${(wait / 60_000L).coerceAtLeast(1)} minute(s)."
+                                                )
                                             }
                                             if (!store.verify(previous)) {
                                                 val remaining = PinConfirmationThrottle.recordFailure(context)
@@ -705,7 +708,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                     scope.launch {
                         val (valid, remaining) = withContext(Dispatchers.IO) {
                             val wait = PinConfirmationThrottle.remainingLockoutMillis(context)
-                            if (wait > 0L) false to wait
+                            if (wait != 0L) false to wait
                             else {
                                 val accepted = runCatching { CredentialStore(AndroidKeystoreVault(context)).verify(candidate) }.getOrDefault(false)
                                 val remaining = if (accepted) {
