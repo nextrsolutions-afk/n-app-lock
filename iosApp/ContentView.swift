@@ -3,6 +3,7 @@ import FamilyControls
 import LocalAuthentication
 
 struct ContentView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var familyControls = FamilyControlsManager()
 
     var body: some View {
@@ -15,6 +16,12 @@ struct ContentView: View {
         }
         .tint(Color(red: 0.55, green: 0.49, blue: 1.0))
         .preferredColorScheme(.dark)
+        .onChange(of: scenePhase) { phase in
+            if phase == .active {
+                // Re-check Screen Time authorization whenever the app returns to the foreground.
+                familyControls.refreshAuthorizationStatus()
+            }
+        }
     }
 }
 
