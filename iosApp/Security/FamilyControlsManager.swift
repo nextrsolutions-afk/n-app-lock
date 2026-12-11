@@ -67,7 +67,12 @@ final class FamilyControlsManager: ObservableObject {
     func setProtectionEnabled(_ enabled: Bool) throws {
         // Persist first. The UI state and shields change only after Keychain confirms the write.
         guard secureStorageAvailable else { throw KeychainVaultError.unavailable }
-        try selectionVault.write(Data([enabled ? 1 : 0]), for: protectionEnabledKey)
+        do {
+            try selectionVault.write(Data([enabled ? 1 : 0]), for: protectionEnabledKey)
+        } catch {
+            secureStorageAvailable = false
+            throw error
+        }
         protectionEnabled = enabled
         recordActivity(enabled ? "Protection enabled" : "Protection disabled")
         if enabled { applySelectedShields() } else { clearShields() }
@@ -151,7 +156,12 @@ final class FamilyControlsManager: ObservableObject {
         // If Keychain is unavailable, the previous in-memory selection and active shields remain.
         let data = try JSONEncoder().encode(newSelection)
         guard secureStorageAvailable else { throw KeychainVaultError.unavailable }
-        try selectionVault.write(data, for: selectionKey)
+        do {
+            try selectionVault.write(data, for: selectionKey)
+        } catch {
+            secureStorageAvailable = false
+            throw error
+        }
         UserDefaults.standard.removeObject(forKey: selectionKey)
         selection = newSelection
         recordActivity("App and website selection updated")
