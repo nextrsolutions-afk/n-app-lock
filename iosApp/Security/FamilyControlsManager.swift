@@ -8,7 +8,8 @@ final class FamilyControlsManager: ObservableObject {
     @Published private(set) var selection = FamilyActivitySelection()
     @Published private(set) var isAuthorized = false
     @Published private(set) var recentActivity: [String] = []
-    @Published private(set) var protectionEnabled: Bool
+    @Published private(set) var protectionEnabled = false
+    @Published private(set) var secureStorageAvailable = true
 
     private let settingsStore = ManagedSettingsStore()
     private let selectionVault = KeychainVault()
@@ -16,40 +17,56 @@ final class FamilyControlsManager: ObservableObject {
     private let protectionEnabledKey = "n_app_lock.protection_enabled.v1"
 
     init() {
-        if let storedState = try? selectionVault.read(for: protectionEnabledKey),
-           let value = storedState.first {
-            protectionEnabled = value == 1
-        } else {
-            protectionEnabled = UserDefaults.standard.object(forKey: protectionEnabledKey) as? Bool ?? false
-            do {
-                try selectionVault.write(Data([protectionEnabled ? 1 : 0]), for: protectionEnabledKey)
-                UserDefaults.standard.removeObject(forKey: protectionEnabledKey)
-            } catch {
-                // Keep the legacy value until the Keychain migration succeeds.
+        do {
+            if let storedState = try selectionVault.read(for: protectionEnabledKey) {
+                guard storedState.count == 1, let value = storedState.first, value == 0 || value == 1 else {
+                    secureStorageAvailable = false
+                    protectionEnabled = true
+                    return
+                }
+                protectionEnabled = value == 1
+            } else {
+                let legacyValue = UserDefaults.standard.object(forKey: protectionEnabledKey) as? Bool ?? false
+                protectionEnabled = legacyValue
+                do {
+                    try selectionVault.write(Data([legacyValue ? 1 : 0]), for: protectionEnabledKey)
+                    UserDefaults.standard.removeObject(forKey: protectionEnabledKey)
+                } catch {
+                    secureStorageAvailable = false
+                    protectionEnabled = true
+                }
             }
+        } catch {
+            // Do not interpret Keychain errors as "protection disabled" or missing data.
+            secureStorageAvailable = false
+            protectionEnabled = true
         }
+
         recentActivity = UserDefaults.standard.stringArray(forKey: "n_app_lock.ios_activity.v1") ?? []
         isAuthorized = AuthorizationCenter.shared.authorizationStatus == .approved
-        if let data = try? selectionVault.read(for: selectionKey),
-           let saved = try? JSONDecoder().decode(FamilyActivitySelection.self, from: data) {
-            selection = saved
-        } else if let legacyData = UserDefaults.standard.data(forKey: selectionKey),
-                  let saved = try? JSONDecoder().decode(FamilyActivitySelection.self, from: legacyData) {
-            selection = saved
-            do {
+
+        do {
+            if let data = try selectionVault.read(for: selectionKey) {
+                selection = try JSONDecoder().decode(FamilyActivitySelection.self, from: data)
+            } else if let legacyData = UserDefaults.standard.data(forKey: selectionKey) {
+                let saved = try JSONDecoder().decode(FamilyActivitySelection.self, from: legacyData)
                 try selectionVault.write(legacyData, for: selectionKey)
                 UserDefaults.standard.removeObject(forKey: selectionKey)
-            } catch {
-                // Keep the legacy selection until the Keychain migration succeeds.
+                selection = saved
             }
+        } catch {
+            // Keep the system's existing shields untouched when protected selection cannot be read.
+            secureStorageAvailable = false
         }
-        if isAuthorized && protectionEnabled {
+
+        if isAuthorized && protectionEnabled && secureStorageAvailable {
             applySelectedShields()
         }
     }
 
     func setProtectionEnabled(_ enabled: Bool) throws {
         // Persist first. The UI state and shields change only after Keychain confirms the write.
+        guard secureStorageAvailable else { throw KeychainVaultError.invalidData }
         try selectionVault.write(Data([enabled ? 1 : 0]), for: protectionEnabledKey)
         protectionEnabled = enabled
         recordActivity(enabled ? "Protection enabled" : "Protection disabled")
@@ -69,7 +86,7 @@ final class FamilyControlsManager: ObservableObject {
     }
 
     func applySelectedShields() {
-        guard isAuthorized && protectionEnabled else { return }
+        guard secureStorageAvailable && isAuthorized && protectionEnabled else { return }
         settingsStore.shield.applications = selection.applicationTokens.isEmpty
             ? nil : selection.applicationTokens
         settingsStore.shield.webDomains = selection.webDomainTokens.isEmpty
@@ -99,6 +116,7 @@ final class FamilyControlsManager: ObservableObject {
         // Persist the complete new selection before publishing it or changing shields.
         // If Keychain is unavailable, the previous in-memory selection and active shields remain.
         let data = try JSONEncoder().encode(newSelection)
+        guard secureStorageAvailable else { throw KeychainVaultError.invalidData }
         try selectionVault.write(data, for: selectionKey)
         UserDefaults.standard.removeObject(forKey: selectionKey)
         selection = newSelection
