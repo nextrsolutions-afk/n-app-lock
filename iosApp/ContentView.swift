@@ -34,6 +34,7 @@ struct ContentView: View {
             }
         }
     }
+}
 
 private struct OverviewView: View {
     let onLogoTap: () -> Void
