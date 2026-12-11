@@ -499,7 +499,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("2. Biometric unlock", color = Color.White, fontWeight = FontWeight.Bold)
                 Text("Allow a strong enrolled fingerprint or face biometric to unlock protected apps. Your biometric data stays with Android.", color = Muted, fontSize = 12.sp)
-                val biometricEnabled = settingsPrefs.getBoolean("biometric_unlock_enabled", false)
+                val biometricEnabled = settingsPrefs.getBoolean("biometric_unlock_enabled", true)
                 var biometricToggle by remember { mutableStateOf(biometricEnabled) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(if (biometricToggle) "Enabled" else "Disabled", color = if (biometricToggle) Mint else Muted)
