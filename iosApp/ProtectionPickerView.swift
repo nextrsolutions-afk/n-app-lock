@@ -6,6 +6,8 @@ import LocalAuthentication
 struct ProtectionPickerView: View {
     @ObservedObject var manager: FamilyControlsManager
     @State private var isPickerPresented = false
+    @State private var pickerWasPresented = false
+    @State private var draftSelection = FamilyActivitySelection()
     @State private var errorMessage: String?
 
     var body: some View {
@@ -26,7 +28,11 @@ struct ProtectionPickerView: View {
                             .deviceOwnerAuthentication,
                             localizedReason: "Authenticate before changing your protected app list"
                         )
-                        if accepted { isPickerPresented = true }
+                        if accepted {
+                            draftSelection = manager.selection
+                            pickerWasPresented = true
+                            isPickerPresented = true
+                        }
                     } catch {
                         errorMessage = "Authentication cancelled or failed. Your protected app list was not changed."
                     }
@@ -43,7 +49,19 @@ struct ProtectionPickerView: View {
                 Text(errorMessage).font(.footnote).foregroundStyle(.red)
             }
         }
-        .familyActivityPicker(isPresented: $isPickerPresented, selection: $manager.selection)
+        .familyActivityPicker(isPresented: $isPickerPresented, selection: $draftSelection)
+        .onChange(of: isPickerPresented) { presented in
+            guard !presented && pickerWasPresented else { return }
+            pickerWasPresented = false
+            do {
+                try manager.setSelection(draftSelection)
+                errorMessage = nil
+            } catch {
+                // Keep the prior selection visible and leave the previously applied shields untouched.
+                draftSelection = manager.selection
+                errorMessage = "Could not securely save your app selection. Your previous protection list remains active."
+            }
+        }
         .padding()
     }
 }
