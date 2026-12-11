@@ -54,7 +54,10 @@ struct LocalCredentialStore {
 
     var hasCredential: Bool {
         do { return try vault.read(for: recordKey) != nil }
-        catch { return false }
+        catch {
+            // Treat Keychain read errors as "credential present" so sensitive actions never fail open.
+            return true
+        }
     }
 
     func configuredKind() throws -> LocalCredentialKind? {
