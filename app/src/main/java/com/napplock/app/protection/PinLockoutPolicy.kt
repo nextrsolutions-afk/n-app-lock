@@ -15,9 +15,14 @@ object PinLockoutPolicy {
 
     fun deadline(nowMillis: Long, failedAttempts: Int): Long {
         val duration = durationMillis(failedAttempts)
-        return if (duration == 0L) 0L else nowMillis + duration
+        if (duration == 0L) return 0L
+        return saturatingAdd(nowMillis, duration)
     }
 
     fun isBlocked(blockedUntilMillis: Long, nowMillis: Long): Boolean =
         blockedUntilMillis > nowMillis
+
+    private fun saturatingAdd(base: Long, increment: Long): Long =
+        if (increment > 0L && base > Long.MAX_VALUE - increment) Long.MAX_VALUE
+        else base + increment
 }
