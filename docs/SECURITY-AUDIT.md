@@ -27,7 +27,7 @@ Important boundary: a normal consumer app cannot prevent Android Settings from f
 - iOS Keychain writes now update existing items rather than deleting first, reducing the gap in which a credential/state item could be absent.
 - iOS protected-app selection and protection-enabled state are migrated from UserDefaults into Keychain using WhenUnlockedThisDeviceOnly; legacy values are migrated on startup.
 - iOS protection toggles now persist to Keychain before changing published UI state or applying/removing shields; Keychain write errors are returned to the Settings UI instead of being silently ignored.
-- Android release builds now enable R8 minification and resource shrinking with a dedicated conservative ProGuard rules file; Android CI now attempts both debug and minified release assembly.
+- Android release builds now enable R8 minification and resource shrinking with a dedicated conservative ProGuard rules file; Android CI builds debug and minified release variants, runs release lint, and executes Android/shared unit tests.
 
 ## Positive controls observed
 
