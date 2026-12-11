@@ -43,7 +43,8 @@ struct LocalCredentialStore {
     private let verifierLength = 32
 
     var hasCredential: Bool {
-        (try? vault.read(for: recordKey))??.isEmpty == false
+        do { return try vault.read(for: recordKey) != nil }
+        catch { return false }
     }
 
     func configuredKind() throws -> LocalCredentialKind? {
@@ -123,19 +124,23 @@ struct LocalCredentialStore {
     private static func derive(_ value: String, salt: Data, iterations: Int, length: Int) throws -> Data {
         let password = Array(value.utf8)
         var derived = Data(count: length)
-        let status = salt.withUnsafeBytes { saltBuffer in
-            derived.withUnsafeMutableBytes { derivedBuffer in
-                CCKeyDerivationPBKDF(
-                    CCPBKDFAlgorithm(kCCPBKDF2),
-                    password,
-                    password.count,
-                    saltBuffer.bindMemory(to: UInt8.self).baseAddress!,
-                    salt.count,
-                    CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256),
-                    UInt32(iterations),
-                    derivedBuffer.bindMemory(to: UInt8.self).baseAddress!,
-                    length
-                )
+        let status = password.withUnsafeBufferPointer { passwordBuffer in
+            salt.withUnsafeBytes { saltBuffer in
+                derived.withUnsafeMutableBytes { derivedBuffer in
+                    passwordBuffer.baseAddress!.withMemoryRebound(to: Int8.self, capacity: password.count) { passwordPointer in
+                        CCKeyDerivationPBKDF(
+                            CCPBKDFAlgorithm(kCCPBKDF2),
+                            passwordPointer,
+                            password.count,
+                            saltBuffer.bindMemory(to: UInt8.self).baseAddress!,
+                            salt.count,
+                            CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256),
+                            UInt32(iterations),
+                            derivedBuffer.bindMemory(to: UInt8.self).baseAddress!,
+                            length
+                        )
+                    }
+                }
             }
         }
         guard status == kCCSuccess else { throw LocalCredentialError.derivationFailed }
