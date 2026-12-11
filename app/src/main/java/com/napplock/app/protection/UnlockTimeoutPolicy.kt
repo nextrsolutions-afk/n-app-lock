@@ -4,7 +4,10 @@ package com.napplock.app.protection
 object UnlockTimeoutPolicy {
     fun deadline(nowMillis: Long, timeoutSeconds: Int): Long {
         val safeSeconds = timeoutSeconds.coerceIn(0, 3600)
-        return if (safeSeconds == 0) 0L else nowMillis + safeSeconds * 1_000L
+        if (safeSeconds == 0) return 0L
+        val durationMillis = safeSeconds * 1_000L
+        return if (nowMillis > Long.MAX_VALUE - durationMillis) Long.MAX_VALUE
+        else nowMillis + durationMillis
     }
 
     fun isExpired(deadlineMillis: Long, nowMillis: Long): Boolean =
