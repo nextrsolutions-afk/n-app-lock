@@ -25,4 +25,11 @@ class UnlockTimeoutPolicyTest {
     @Test fun negativeTimeoutBecomesUntilExit() {
         assertEquals(0L, UnlockTimeoutPolicy.deadline(10_000L, -10))
     }
+
+    @Test fun deadlineSaturatesInsteadOfOverflowing() {
+        assertEquals(
+            Long.MAX_VALUE,
+            UnlockTimeoutPolicy.deadline(Long.MAX_VALUE - 1_000L, 3_600)
+        )
+    }
 }
