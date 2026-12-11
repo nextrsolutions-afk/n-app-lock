@@ -23,4 +23,8 @@ class PinLockoutPolicyTest {
         assertTrue(PinLockoutPolicy.isBlocked(130_000L, 129_999L))
         assertFalse(PinLockoutPolicy.isBlocked(130_000L, 130_000L))
     }
+
+    @Test fun deadlineSaturatesInsteadOfWrappingNegative() {
+        assertEquals(Long.MAX_VALUE, PinLockoutPolicy.deadline(Long.MAX_VALUE - 10_000L, 5))
+    }
 }
