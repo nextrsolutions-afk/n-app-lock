@@ -25,7 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.MoreVert
@@ -154,7 +154,7 @@ private fun OverviewScreen(modifier: Modifier = Modifier, onSetup: () -> Unit) {
         Text("SECURITY AT A GLANCE", color = Muted, fontSize = 11.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             MetricCard(protectedCount.toString(), "Selected apps", Icons.Rounded.Apps, Modifier.weight(1f))
-            MetricCard(if (usageGranted) "Granted" else "Required", "Usage access", Icons.Rounded.Fingerprint, Modifier.weight(1f))
+            MetricCard(if (usageGranted) "Granted" else "Required", "Usage access", Icons.Rounded.Visibility, Modifier.weight(1f))
         }
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17283A)), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
