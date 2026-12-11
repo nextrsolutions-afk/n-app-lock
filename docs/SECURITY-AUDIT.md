@@ -28,6 +28,10 @@ Important boundary: a normal consumer app cannot prevent Android Settings from f
 - iOS protected-app selection and protection-enabled state are migrated from UserDefaults into Keychain using WhenUnlockedThisDeviceOnly; legacy values are migrated on startup.
 - iOS protection toggles now persist to Keychain before changing published UI state or applying/removing shields; Keychain write errors are returned to the Settings UI instead of being silently ignored.
 - Android release builds now enable R8 minification and resource shrinking with a dedicated conservative ProGuard rules file; Android CI builds debug and minified release variants, runs release lint, and executes Android/shared unit tests.
+- Android Lint failure on `PACKAGE_USAGE_STATS` was traced to `ProtectedPermissions`. The manifest declaration is retained with a narrowly scoped `tools:ignore` because this is an AppOp granted by the user through Settings, not a runtime permission. Android and iOS CI both passed on commit `37a1b3d9c8c0defe129890572328a5b29b7577b0` after this correction.
+- Android reboot recovery previously checked only the legacy PIN store, so new unified PIN/pattern/password credentials could prevent protection from restarting after reboot. The receiver now checks `CredentialStore` and fails safely on vault errors.
+- Android protection startup now validates selected apps, Usage Access, overlay access and the unified credential before starting. Service-start exceptions and preference-persistence failures are reported to the UI instead of showing a false success state. Stop state is committed before the service is stopped.
+- Android CI now uploads the release Lint HTML/text reports even when the build step fails, so future warnings can be reviewed rather than hidden by the first fatal error.
 
 ## Positive controls observed
 
@@ -45,7 +49,7 @@ Important boundary: a normal consumer app cannot prevent Android Settings from f
 ### High priority
 1. Threat-boundary limitation: rooted/jailbroken devices and OS-level force-stop/uninstall can defeat an ordinary App Lock. Keep this limitation explicit. Optional fully managed Android Device Owner mode is a separate deployment choice and must never be enabled silently.
 2. Four-digit PIN risk: 4-digit PINs have only 10,000 possibilities. Keep 4–6 as requested, but strongly recommend six digits and make 6 the default. Pattern credentials are generally weaker against shoulder-surfing/smudge attacks; a long passphrase is preferable.
-3. Credential mode integration: Android PIN, pattern and password are wired through one verifier for setup, protected-app lock overlay, app-list changes, shutdown, and escalating lockout. The pattern is a continuous swipe across nine nodes; skipped intermediate nodes are inserted automatically. Remaining verification: confirm the new unit tests pass on the exact release commit, exercise legacy PIN migration and recovery on CI/devices, and validate keyboard/accessibility behavior.
+3. Credential mode integration: Android PIN, pattern and password are wired through one verifier for setup, protected-app lock overlay, app-list changes, shutdown, and escalating lockout. The pattern is a continuous swipe across nine nodes; skipped intermediate nodes are inserted automatically. Remaining verification: confirm the new unit tests pass on the exact release commit, exercise legacy PIN migration, reboot recovery and recovery on CI/devices, and validate keyboard/accessibility behavior.
 4. Android lockout tamperability: attempt counters live in app-private preferences. They resist other ordinary apps, but a rooted attacker can alter/delete them or patch the client. Test reset, reinstall, data-clear and clock-change behavior; do not claim server-enforced lockout.
 5. iOS enforcement boundary: Screen Time authorization can be revoked through iOS settings and does not equal Android-style app-launch interception. Verify shields after app restart, authorization revocation and device restart.
 
@@ -61,7 +65,7 @@ Important boundary: a normal consumer app cannot prevent Android Settings from f
 
 ## Required verification before release
 
-- Build and unit-test the exact final commit on Android and iOS CI, including the minified Android release variant and PIN/pattern/password verifier tests. On 2026-12-10, the latest observed CI runs failed and GitHub exposed no job steps/logs, so their cause remains undiagnosed; no passing build is currently verified.
+- Build and unit-test the exact final commit on Android and iOS CI, including the minified Android release variant and PIN/pattern/password verifier tests. On 2026-12-11, the Android CI failure was diagnosed as the `PACKAGE_USAGE_STATS` Lint finding and corrected. Android and iOS workflows passed on commit `37a1b3d9c8c0defe129890572328a5b29b7577b0`; subsequent service-start/reboot-recovery hardening is awaiting CI on the exact current head. A successful older commit does not sign off the newer source.
 - Verify monotonic lockout behavior on device: change wall-clock time forward/backward, reboot during each escalation tier, and confirm an active lockout cannot be skipped by clock adjustment. A reboot may restart the active tier's full interval by design.
 - Run OWASP MASVS/MASTG checklist with evidence for every applicable control; record PASS / FAIL / NOT APPLICABLE rather than assuming compliance.
 - Run CredentialStoreTest for PIN, pattern, password validation, verifier round trips and legacy PIN compatibility; add device/instrumentation tests for all three lock surfaces and credential reset.
