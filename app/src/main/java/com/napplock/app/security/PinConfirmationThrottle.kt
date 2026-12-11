@@ -28,6 +28,7 @@ object PinConfirmationThrottle {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val attempts = prefs.getInt(ATTEMPTS, 0).coerceIn(0, 100)
         val currentBoot = bootCount(context)
+        if (currentBoot < 0) return@synchronized -1L
         val deadline = LockoutClockPolicy.restoreDeadline(
             failedAttempts = attempts,
             savedBootCount = prefs.getInt(BOOT_COUNT, -2),
@@ -54,6 +55,7 @@ object PinConfirmationThrottle {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val attempts = (prefs.getInt(ATTEMPTS, 0) + 1).coerceAtMost(100)
         val currentBoot = bootCount(context)
+        if (currentBoot < 0) return@synchronized -1L
         val blockedUntil = PinLockoutPolicy.deadline(nowMillis, attempts)
         val persisted = prefs.edit()
             .putInt(ATTEMPTS, attempts)
