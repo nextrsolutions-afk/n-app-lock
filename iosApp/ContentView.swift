@@ -133,6 +133,7 @@ private struct SettingsView: View {
     @State private var confirmationPatternNodes: [Int] = []
     @State private var credentialMessage: String?
     private let credentialStore = LocalCredentialStore()
+    @State private var isDisableCredentialChallengePresented = false
 
     var body: some View {
         List {
@@ -142,20 +143,10 @@ private struct SettingsView: View {
                 LabeledContent("Apps selected", value: "\(manager.selection.applicationTokens.count)")
                 if manager.protectionEnabled {
                     Button("Disable protection (authenticate)", role: .destructive) {
-                        Task {
-                            let context = LAContext()
-                            do {
-                                let accepted = try await context.evaluatePolicy(
-                                    .deviceOwnerAuthentication,
-                                    localizedReason: "Authenticate to disable N APP LOCK protection"
-                                )
-                                if accepted {
-                                    do { try manager.setProtectionEnabled(false) }
-                                    catch { authMessage = "Could not securely save the protection change. Protection state was not changed." }
-                                }
-                            } catch {
-                                authMessage = "Authentication cancelled or failed. Protection remains enabled."
-                            }
+                        if credentialStore.hasCredential {
+                            isDisableCredentialChallengePresented = true
+                        } else {
+                            authenticateAndDisableProtection()
                         }
                     }
                     .disabled(!manager.isAuthorized || !manager.secureStorageAvailable)
@@ -244,6 +235,30 @@ private struct SettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $isCredentialEditorPresented) {
             credentialEditor
+        }
+        .sheet(isPresented: $isDisableCredentialChallengePresented) {
+            CredentialChallengeView {
+                isDisableCredentialChallengePresented = false
+                authenticateAndDisableProtection()
+            }
+        }
+    }
+
+    private func authenticateAndDisableProtection() {
+        Task {
+            let context = LAContext()
+            do {
+                let accepted = try await context.evaluatePolicy(
+                    .deviceOwnerAuthentication,
+                    localizedReason: "Authenticate to disable N APP LOCK protection"
+                )
+                if accepted {
+                    do { try manager.setProtectionEnabled(false) }
+                    catch { authMessage = "Could not securely save the protection change. Protection state was not changed." }
+                }
+            } catch {
+                authMessage = "Authentication cancelled or failed. Protection remains enabled."
+            }
         }
     }
 
