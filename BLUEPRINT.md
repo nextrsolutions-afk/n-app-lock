@@ -169,7 +169,7 @@ Do not store raw PINs, patterns, passwords or biometric templates. SharedPrefere
 - PIN: 4–6 digits; weak repeated and sequential PINs are rejected by shared policy.
 - Pattern: 3×3 grid; at least four distinct nodes, with intermediate nodes included.
 - Password: 8–64 characters; current implementation validates the configured password policy.
-- Credential verifier: PBKDF2-HMAC-SHA256 with 210,000 iterations and random salt.
+- Credential verifier: versioned PBKDF2-HMAC-SHA256 with a random 16-byte salt and 256-bit verifier. New V3 records use 600,000 iterations; V2 records at 210,000 iterations remain backward-verifiable and automatically upgrade after successful authentication when the secure write succeeds.
 - Android vault: AES-256-GCM encrypted data with key material protected by Android Keystore.
 - Failed attempts: persistent escalating throttle shared across credential methods and sensitive in-app confirmation paths.
 - Recovery: Android system strong biometric or device credential is required before resetting the selected credential to a new PIN.
