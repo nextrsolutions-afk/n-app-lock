@@ -117,6 +117,7 @@ The shared module is deliberately small today. It is not yet a complete cross-pl
 - Two primary navigation items: Overview and My Apps.
 - My Apps has Locked Apps and Unlocked Apps lists.
 - Settings is reached from the My Apps overflow menu; it is not a third primary tab.
+- The Overview brand header/logo is tappable and opens security setup. On first setup, if no credential exists and the secure vault is readable, the credential chooser opens automatically. PIN, Pattern and Password are selectable; changing an existing credential still requires the current credential.
 - Android UI state and app preferences are currently handled in the app layer, with local SharedPreferences usage visible in the implementation.
 
 **iOS**
@@ -169,6 +170,8 @@ Do not store raw PINs, patterns, passwords or biometric templates. SharedPrefere
 - PIN: 4–6 digits; weak repeated and sequential PINs are rejected by shared policy.
 - Pattern: 3×3 grid; at least four distinct nodes, with intermediate nodes included.
 - Password: 8–64 characters; current implementation validates the configured password policy.
+- First-time Android setup: tapping the N APP LOCK brand mark opens credential setup; the existing PIN / Pattern / Password selector is reused rather than creating a second credential path.
+- Android launcher icon and in-app/lock-screen brand mark use the same initial shield identity; this is a starter brand asset and can be replaced with an approved final logo.
 - Credential verifier: versioned PBKDF2-HMAC-SHA256 with a random 16-byte salt and 256-bit verifier. New V3 records use 600,000 iterations; V2 records at 210,000 iterations remain backward-verifiable and automatically upgrade after successful authentication when the secure write succeeds.
 - Android vault: AES-256-GCM encrypted data with key material protected by Android Keystore.
 - Failed attempts: persistent escalating throttle shared across credential methods and sensitive in-app confirmation paths.

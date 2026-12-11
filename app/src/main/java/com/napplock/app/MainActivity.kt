@@ -43,6 +43,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -65,7 +67,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 private val Ink = Color(0xFF0B1020)
 private val Panel = Color(0xFF151D31)
@@ -108,7 +109,7 @@ private fun NAppLockRoot() {
         }
     ) { padding ->
         when {
-            selectedTab == 0 -> OverviewScreen(Modifier.padding(padding), onSetup = { selectedTab = 1; showSettings = false })
+            selectedTab == 0 -> OverviewScreen(Modifier.padding(padding), onSetup = { selectedTab = 1; showSettings = false }, onBrandTap = { selectedTab = 1; showSettings = true })
             showSettings -> SettingsScreen(Modifier.padding(padding), onBack = { showSettings = false })
             else -> AppsScreen(Modifier.padding(padding), onOpenSettings = { showSettings = true })
         }
@@ -116,7 +117,7 @@ private fun NAppLockRoot() {
 }
 
 @Composable
-private fun OverviewScreen(modifier: Modifier = Modifier, onSetup: () -> Unit) {
+private fun OverviewScreen(modifier: Modifier = Modifier, onSetup: () -> Unit, onBrandTap: () -> Unit) {
     val context = LocalContext.current
     var usageGranted by remember { mutableStateOf(UsageAccess.isGranted(context)) }
     var protectedCount by remember {
@@ -130,14 +131,17 @@ private fun OverviewScreen(modifier: Modifier = Modifier, onSetup: () -> Unit) {
         modifier = modifier.fillMaxSize().background(Ink).padding(horizontal = 22.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = onBrandTap), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text("N APP LOCK", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
                 Text("YOUR PRIVACY, IN YOUR CONTROL", color = Muted, fontSize = 10.sp, letterSpacing = 1.4.sp)
+                Text("Tap logo to set up your security", color = Mint, fontSize = 10.sp)
             }
-            Box(Modifier.size(44.dp).background(Panel, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Lock, contentDescription = null, tint = Mint)
-            }
+            Image(
+                painter = painterResource(id = R.drawable.n_app_lock_brand_mark),
+                contentDescription = "N APP LOCK — open security setup",
+                modifier = Modifier.size(54.dp)
+            )
         }
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
             Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -401,6 +405,9 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         refreshHealth()
     }
+    LaunchedEffect(Unit) {
+        if (!hasPin && credentialReadError == null) showPinDialog = true
+    }
     Column(modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
@@ -445,7 +452,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(entry.event, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                             Text(
-                                SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date(entry.timestamp)) +
+                                SimpleDateFormat("MMM d, HH:mm", LocalLocale.current.platformLocale).format(Date(entry.timestamp)) +
                                     if (entry.packageName.isNotBlank()) " · ${entry.packageName}" else "",
                                 color = Muted,
                                 fontSize = 10.sp
