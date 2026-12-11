@@ -6,7 +6,7 @@ import android.content.Intent
 import android.provider.Settings
 import com.napplock.app.apps.UsageAccess
 import com.napplock.app.security.AndroidKeystoreVault
-import com.napplock.app.security.PinCredentialStore
+import com.napplock.app.security.CredentialStore
 
 /**
  * Best-effort recovery after a normal device reboot.
@@ -23,14 +23,13 @@ class BootRecoveryReceiver : BroadcastReceiver() {
         val ready = protectedApps.isNotEmpty() &&
             UsageAccess.isGranted(context) &&
             Settings.canDrawOverlays(context) &&
-            PinCredentialStore(AndroidKeystoreVault(context)).hasCredential()
+            runCatching { CredentialStore(AndroidKeystoreVault(context)).hasCredential() }.getOrDefault(false)
         if (!ready) {
             prefs.edit().putBoolean("boot_recovery_needs_attention", true).apply()
             return
         }
 
-        runCatching { ProtectionService.start(context) }
-            .onSuccess { prefs.edit().putBoolean("boot_recovery_needs_attention", false).apply() }
-            .onFailure { prefs.edit().putBoolean("boot_recovery_needs_attention", true).apply() }
+        val started = runCatching { ProtectionService.start(context) }.getOrDefault(false)
+        prefs.edit().putBoolean("boot_recovery_needs_attention", !started).commit()
     }
 }

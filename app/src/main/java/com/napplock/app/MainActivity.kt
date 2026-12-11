@@ -377,8 +377,11 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
-            ProtectionService.start(context)
-            message = "Protection service started. Its ongoing notification is enabled."
+            message = if (ProtectionService.start(context)) {
+                "Protection service started. Its ongoing notification is enabled."
+            } else {
+                "Protection could not start safely. Check Usage Access, overlay permission, saved credential and Android background restrictions."
+            }
         } else {
             message = "Notification permission is required so protection remains visible. Enable notifications in Android Settings to continue."
         }
@@ -567,8 +570,11 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                                 if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                 } else {
-                                    ProtectionService.start(context)
-                                    message = "Protection service started. Its ongoing notification is enabled."
+                                    message = if (ProtectionService.start(context)) {
+                                        "Protection service started. Its ongoing notification is enabled."
+                                    } else {
+                                        "Protection could not start safely. Check Usage Access, overlay permission, saved credential and Android background restrictions."
+                                    }
                                 }
                             }
                         }
@@ -729,12 +735,15 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                         }
                         checkingStop = false
                         if (valid) {
-                            ProtectionService.stop(context)
-                            SecurityHistory.record(context, "Protection stopped by authenticated user")
-                            message = "Protection service stopped after credential confirmation."
-                            serviceRunning = false
-                            showStopAuth = false
-                            stopPin = ""
+                            if (ProtectionService.stop(context)) {
+                                SecurityHistory.record(context, "Protection stopped by authenticated user")
+                                message = "Protection service stopped after credential confirmation."
+                                serviceRunning = false
+                                showStopAuth = false
+                                stopPin = ""
+                            } else {
+                                stopError = "Protection could not be safely stopped because the setting could not be saved. Protection remains active."
+                            }
                         } else {
                             stopPin = ""
                             stopError = when {

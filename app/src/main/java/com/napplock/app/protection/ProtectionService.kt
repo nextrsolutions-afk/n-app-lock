@@ -540,20 +540,49 @@ class ProtectionService : Service() {
         const val EXTRA_TARGET_PACKAGE = "target_package"
         private const val POLL_MS = 400L
 
-        fun start(context: Context) {
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit()
-                .putBoolean("protection_enabled", true)
-                .putBoolean("boot_recovery_needs_attention", false)
-                .apply()
-            val intent = Intent(context, ProtectionService::class.java)
-            if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
+        fun start(context: Context): Boolean {
+            val appContext = context.applicationContext
+            val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val intent = Intent(appContext, ProtectionService::class.java)
+            val prerequisitesReady = runCatching {
+                prefs.getStringSet(PROTECTED_APPS, emptySet()).orEmpty().isNotEmpty() &&
+                    UsageAccess.isGranted(appContext) &&
+                    Settings.canDrawOverlays(appContext) &&
+                    CredentialStore(AndroidKeystoreVault(appContext)).hasCredential()
+            }.getOrDefault(false)
+            if (!prerequisitesReady) return false
+
+            return try {
+                if (Build.VERSION.SDK_INT >= 26) appContext.startForegroundService(intent)
+                else appContext.startService(intent)
+                val saved = prefs.edit()
+                    .putBoolean("protection_enabled", true)
+                    .putBoolean("boot_recovery_needs_attention", false)
+                    .commit()
+                if (!saved) {
+                    appContext.stopService(intent)
+                    false
+                } else {
+                    true
+                }
+            } catch (_: Exception) {
+                prefs.edit()
+                    .putBoolean("protection_enabled", false)
+                    .putBoolean("boot_recovery_needs_attention", true)
+                    .commit()
+                false
+            }
         }
 
-        fun stop(context: Context) {
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().putBoolean("protection_enabled", false).apply()
-            context.stopService(Intent(context, ProtectionService::class.java))
+        fun stop(context: Context): Boolean {
+            val appContext = context.applicationContext
+            val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            // Do not stop the live monitor if Android cannot durably record the user's choice.
+            if (!prefs.edit().putBoolean("protection_enabled", false).commit()) return false
+            return runCatching {
+                appContext.stopService(Intent(appContext, ProtectionService::class.java))
+                true
+            }.getOrDefault(false)
         }
 
         fun resetAttempts(context: Context): Boolean {
