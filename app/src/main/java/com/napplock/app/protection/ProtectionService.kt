@@ -21,6 +21,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.biometric.BiometricManager
@@ -241,6 +242,37 @@ class ProtectionService : Service() {
     }
 
     private fun showLock(target: String) {
+        val brandLogo = ImageView(this).apply {
+            setImageResource(com.napplock.app.R.drawable.n_app_lock_brand_mark)
+            contentDescription = "N APP LOCK brand logo"
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            layoutParams = LinearLayout.LayoutParams(88, 88).apply {
+                gravity = Gravity.CENTER
+                bottomMargin = 8
+            }
+        }
+        val brandName = TextView(this).apply {
+            text = "N APP LOCK"
+            textSize = 19f
+            letterSpacing = 0.14f
+            setTextColor(0xFF63E6BE.toInt())
+            gravity = Gravity.CENTER
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        val brandCaption = TextView(this).apply {
+            text = "SECURED BY N APP LOCK"
+            textSize = 10f
+            letterSpacing = 0.16f
+            setTextColor(0xFF9AA6C2.toInt())
+            gravity = Gravity.CENTER
+        }
+        val brandHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            addView(brandLogo)
+            addView(brandName, matchParams())
+            addView(brandCaption, matchParams())
+        }
         val title = TextView(this).apply {
             text = "App protected"
             textSize = 24f
@@ -268,7 +300,7 @@ class ProtectionService : Service() {
                 "Saved credential is unavailable. Open N APP LOCK and use secure recovery. App access remains locked."
             } else if (lockoutUnavailable) {
                 "Security lockout state could not be verified or saved. App access remains locked. Reopen N APP LOCK and use secure recovery if this continues."
-            } else if (fingerprintFirst) "Verify with your strong biometric first, or use your credential."
+            } else if (fingerprintFirst) "Secured by N APP LOCK. Verify with fingerprint first, or use your PIN below."
                 else when (credentialType) {
                     CredentialType.PIN -> "Enter your 4–6 digit app PIN."
                     CredentialType.PATTERN -> "Enter your 3×3 unlock pattern."
@@ -442,6 +474,7 @@ class ProtectionService : Service() {
             gravity = Gravity.CENTER
             setPadding(48, 40, 48, 40)
             setBackgroundColor(0xFF0B1020.toInt())
+            addView(brandHeader, matchParams())
             addView(title, matchParams())
             addView(subtitle, matchParams())
             addView(pinFallback, matchParams())
