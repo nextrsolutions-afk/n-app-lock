@@ -498,7 +498,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("2. Biometric unlock", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("Allow a strong enrolled fingerprint or face biometric to unlock protected apps. Your biometric data stays with Android.", color = Muted, fontSize = 12.sp)
+                Text("When you open a protected app, Android automatically shows its secure fingerprint/biometric prompt first. Your credential fallback remains available below; biometric data stays with Android.", color = Muted, fontSize = 12.sp)
                 val biometricEnabled = settingsPrefs.getBoolean("biometric_unlock_enabled", true)
                 var biometricToggle by remember { mutableStateOf(biometricEnabled) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -508,7 +508,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                         settingsPrefs.edit().putBoolean("biometric_unlock_enabled", it).apply()
                     })
                 }
-                Text("If biometric authentication is unavailable or cancelled, use your app credential.", color = Muted, fontSize = 11.sp)
+                Text("Enabled by default. If your fingerprint is not recognized, tap Use PIN instead on the lock screen. You can turn automatic biometrics off here.", color = Muted, fontSize = 11.sp)
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
