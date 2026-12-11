@@ -330,7 +330,7 @@ private struct CredentialPatternGrid: View {
     var body: some View {
         VStack(spacing: 12) {
             LazyVGrid(columns: columns, spacing: 12) {
-                ForEach(1...9, id: \\.self) { node in
+                ForEach(1...9, id: \.self) { node in
                     Button {
                         if nodes.contains(node) {
                             nodes.removeAll { $0 == node }
