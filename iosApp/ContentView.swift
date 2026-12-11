@@ -363,7 +363,7 @@ private struct SettingsView: View {
     }
 }
 
-private struct CredentialPatternGrid: View {
+struct CredentialPatternGrid: View {
     @Binding var nodes: [Int]
 
     var body: some View {
