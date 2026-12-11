@@ -5,9 +5,7 @@ import ManagedSettings
 
 @MainActor
 final class FamilyControlsManager: ObservableObject {
-    @Published var selection = FamilyActivitySelection() {
-        didSet { persistSelection() }
-    }
+    @Published private(set) var selection = FamilyActivitySelection()
     @Published private(set) var isAuthorized = false
     @Published private(set) var recentActivity: [String] = []
     @Published private(set) var protectionEnabled: Bool
@@ -97,17 +95,14 @@ final class FamilyControlsManager: ObservableObject {
         UserDefaults.standard.set(recentActivity, forKey: "n_app_lock.ios_activity.v1")
     }
 
-    private func persistSelection() {
-        guard let data = try? JSONEncoder().encode(selection) else { return }
-        do {
-            try selectionVault.write(data, for: selectionKey)
-            UserDefaults.standard.removeObject(forKey: selectionKey)
-        } catch {
-            recordActivity("Could not securely save app selection")
-            return
-        }
+    func setSelection(_ newSelection: FamilyActivitySelection) throws {
+        // Persist the complete new selection before publishing it or changing shields.
+        // If Keychain is unavailable, the previous in-memory selection and active shields remain.
+        let data = try JSONEncoder().encode(newSelection)
+        try selectionVault.write(data, for: selectionKey)
+        UserDefaults.standard.removeObject(forKey: selectionKey)
+        selection = newSelection
         recordActivity("App and website selection updated")
-        // Keep active shields synchronized when the user edits their selection.
         if isAuthorized && protectionEnabled {
             applySelectedShields()
         }
