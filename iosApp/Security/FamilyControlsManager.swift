@@ -78,10 +78,44 @@ final class FamilyControlsManager: ObservableObject {
     }
 
     func refreshAuthorizationStatus() {
+        refreshSecureStorageState()
         isAuthorized = AuthorizationCenter.shared.authorizationStatus == .approved
         recordActivity(isAuthorized ? "Screen Time authorization confirmed" : "Screen Time authorization unavailable")
-        if isAuthorized && protectionEnabled { applySelectedShields() }
-        else { clearShields() }
+        if secureStorageAvailable {
+            if isAuthorized && protectionEnabled { applySelectedShields() }
+            else { clearShields() }
+        }
+        // If Keychain is temporarily unavailable (for example, before first unlock after reboot),
+        // leave the OS-managed shield state untouched and retry when the app becomes active again.
+    }
+
+    private func refreshSecureStorageState() {
+        do {
+            if let storedState = try selectionVault.read(for: protectionEnabledKey) {
+                guard storedState.count == 1, let value = storedState.first, value == 0 || value == 1 else {
+                    throw KeychainVaultError.invalidData
+                }
+                protectionEnabled = value == 1
+            } else {
+                let legacyValue = UserDefaults.standard.object(forKey: protectionEnabledKey) as? Bool ?? false
+                try selectionVault.write(Data([legacyValue ? 1 : 0]), for: protectionEnabledKey)
+                UserDefaults.standard.removeObject(forKey: protectionEnabledKey)
+                protectionEnabled = legacyValue
+            }
+
+            if let data = try selectionVault.read(for: selectionKey) {
+                selection = try JSONDecoder().decode(FamilyActivitySelection.self, from: data)
+            } else if let legacyData = UserDefaults.standard.data(forKey: selectionKey) {
+                let saved = try JSONDecoder().decode(FamilyActivitySelection.self, from: legacyData)
+                try selectionVault.write(legacyData, for: selectionKey)
+                UserDefaults.standard.removeObject(forKey: selectionKey)
+                selection = saved
+            }
+            secureStorageAvailable = true
+        } catch {
+            secureStorageAvailable = false
+            protectionEnabled = true
+        }
     }
 
     func applySelectedShields() {
