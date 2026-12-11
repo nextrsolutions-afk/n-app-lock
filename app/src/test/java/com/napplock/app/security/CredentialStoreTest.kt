@@ -129,7 +129,7 @@ class CredentialStoreTest {
         val record = requireNotNull(vault.getRaw("auth.credential.verifier.v2"))
 
         assertTrue(record[0] == 3.toByte())
-        assertTrue(ByteBuffer.wrap(record, 2, Int.SIZE_BYTES).int == 600_000)
+        assertTrue(ByteBuffer.wrap(record, 2, Int.SIZE_BYTES).getInt() == 600_000)
     }
 
     @Test fun existingV2CredentialVerifiesAndUpgradesToV3() {
