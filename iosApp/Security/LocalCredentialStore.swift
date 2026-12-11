@@ -122,7 +122,10 @@ struct LocalCredentialStore {
         if remaining > 0 {
             throw LocalCredentialError.lockedOut(Int(ceil(remaining)))
         }
-        try vault.delete(for: failureKey)
+        state.lockoutDuration = 0
+        state.lockoutStartedUptime = 0
+        state.bootEpoch = 0
+        try vault.write(try JSONEncoder().encode(state), for: failureKey)
     }
 
     private func recordFailedAttempt() throws {
