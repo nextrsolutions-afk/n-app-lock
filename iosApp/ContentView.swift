@@ -5,35 +5,53 @@ import LocalAuthentication
 struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var familyControls = FamilyControlsManager()
+    @State private var selectedTab = 0
+    @State private var isSecuritySettingsPresented = false
 
     var body: some View {
-        TabView {
-            OverviewView()
-                .tabItem { Label("Overview", systemImage: "lock.shield") }
+        TabView(selection: $selectedTab) {
+            OverviewView {
+                selectedTab = 1
+                isSecuritySettingsPresented = true
+            }
+            .tabItem { Label("Overview", systemImage: "lock.shield") }
+            .tag(0)
 
             MyAppsView(manager: familyControls)
                 .tabItem { Label("My Apps", systemImage: "square.grid.2x2") }
+                .tag(1)
+        }
+        .sheet(isPresented: $isSecuritySettingsPresented) {
+            NavigationStack {
+                SettingsView(manager: familyControls)
+            }
         }
         .tint(Color(red: 0.55, green: 0.49, blue: 1.0))
         .preferredColorScheme(.dark)
         .onChange(of: scenePhase) { phase in
             if phase == .active {
-                // Re-check Screen Time authorization whenever the app returns to the foreground.
                 familyControls.refreshAuthorizationStatus()
             }
         }
     }
-}
 
 private struct OverviewView: View {
+    let onLogoTap: () -> Void
+
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 22) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("N APP LOCK")
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .tracking(2)
-                        .foregroundStyle(.mint)
+                    Button(action: onLogoTap) {
+                        Label("N APP LOCK", systemImage: "lock.shield")
+                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .tracking(2)
+                            .foregroundStyle(.mint)
+                    }
+                    .buttonStyle(.plain)
+                    Text("Tap the logo to set your security.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                     Text("Your privacy,\nyour rules.")
                         .font(.system(size: 34, weight: .bold, design: .rounded))
                 }
