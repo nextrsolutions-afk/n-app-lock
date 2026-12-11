@@ -132,7 +132,7 @@ class CredentialStoreTest {
         assertTrue(ByteBuffer.wrap(record, 2, Int.SIZE_BYTES).int == 600_000)
     }
 
-    @Test fun existingV2CredentialRemainsVerifiable() {
+    @Test fun existingV2CredentialVerifiesAndUpgradesToV3() {
         val vault = MemoryVault()
         val salt = ByteArray(16) { (it + 1).toByte() }
         val spec = PBEKeySpec("5831".toCharArray(), salt, 210_000, 256)
@@ -152,7 +152,31 @@ class CredentialStoreTest {
         val store = CredentialStore(vault)
         assertTrue(store.currentType() == CredentialType.PIN)
         assertTrue(store.verify("5831"))
+        assertTrue(requireNotNull(vault.getRaw("auth.credential.verifier.v2"))[0] == 3.toByte())
         assertFalse(store.verify("5832"))
+    }
+
+    @Test fun failedV2UpgradeKeepsOriginalCredentialUsable() {
+        val vault = MemoryVault()
+        val salt = ByteArray(16) { (it + 3).toByte() }
+        val spec = PBEKeySpec("5831".toCharArray(), salt, 210_000, 256)
+        val verifier = try {
+            SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        } finally {
+            spec.clearPassword()
+        }
+        val record = ByteBuffer.allocate(50)
+            .put(2.toByte())
+            .put(CredentialType.PIN.id)
+            .put(salt)
+            .put(verifier)
+            .array()
+        vault.putRaw("auth.credential.verifier.v2", record)
+        vault.failWrites = true
+
+        val store = CredentialStore(vault)
+        assertTrue(store.verify("5831"))
+        assertTrue(requireNotNull(vault.getRaw("auth.credential.verifier.v2"))[0] == 2.toByte())
     }
 
     @Test fun v3RejectsUnexpectedIterationCount() {
