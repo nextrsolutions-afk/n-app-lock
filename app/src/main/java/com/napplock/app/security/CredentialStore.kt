@@ -101,7 +101,7 @@ class CredentialStore(
                 }
                 FORMAT_VERSION_V3 -> {
                     if (record.size != RECORD_BYTES_V3) return false
-                    iterations = ByteBuffer.wrap(record, V3_ITERATIONS_OFFSET, Int.SIZE_BYTES).int
+                    iterations = ByteBuffer.wrap(record, V3_ITERATIONS_OFFSET, Int.SIZE_BYTES).getInt()
                     // Never accept attacker-controlled iteration counts. V3 has
                     // one fixed, reviewed work factor; future changes need a new version.
                     if (iterations != CURRENT_ITERATIONS) return false
@@ -164,7 +164,7 @@ class CredentialStore(
         val validRecord = when (record.firstOrNull()) {
             FORMAT_VERSION_V2 -> record.size == RECORD_BYTES_V2
             FORMAT_VERSION_V3 -> record.size == RECORD_BYTES_V3 &&
-                ByteBuffer.wrap(record, V3_ITERATIONS_OFFSET, Int.SIZE_BYTES).int == CURRENT_ITERATIONS
+                ByteBuffer.wrap(record, V3_ITERATIONS_OFFSET, Int.SIZE_BYTES).getInt() == CURRENT_ITERATIONS
             else -> false
         }
         return if (validRecord) CredentialType.fromId(record[1]) else null
