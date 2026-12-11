@@ -19,11 +19,12 @@ final class FamilyControlsManager: ObservableObject {
     init() {
         do {
             if let storedState = try selectionVault.read(for: protectionEnabledKey) {
-                guard storedState.count == 1, let value = storedState.first, value == 0 || value == 1 else {
+                if storedState.count == 1, let value = storedState.first, value == 0 || value == 1 {
+                    protectionEnabled = value == 1
+                } else {
                     secureStorageAvailable = false
                     protectionEnabled = true
                 }
-                protectionEnabled = value == 1
             } else {
                 let legacyValue = UserDefaults.standard.object(forKey: protectionEnabledKey) as? Bool ?? false
                 protectionEnabled = legacyValue
