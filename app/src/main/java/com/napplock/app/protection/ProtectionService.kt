@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
@@ -53,6 +54,7 @@ class ProtectionService : Service() {
     private val securityPrefs by lazy { getSharedPreferences("n_app_lock_attempts", MODE_PRIVATE) }
     private var failedAttempts = 0
     private var blockedUntil = 0L
+    private var lockoutBootCount = -1
     private var screenReceiverRegistered = false
 
     private val screenStateReceiver = object : BroadcastReceiver() {
@@ -116,7 +118,7 @@ class ProtectionService : Service() {
                             }
                             lastProbePackage = current
                         }
-                        if (unlockedPackage == current && UnlockTimeoutPolicy.isExpired(unlockedUntil, System.currentTimeMillis())) {
+                        if (unlockedPackage == current && UnlockTimeoutPolicy.isExpired(unlockedUntil, SystemClock.elapsedRealtime())) {
                             unlockedPackage = null
                             unlockedUntil = 0L
                         }
@@ -150,7 +152,19 @@ class ProtectionService : Service() {
         probe = ForegroundAppProbe(this)
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         failedAttempts = securityPrefs.getInt("failed_attempts", 0).coerceIn(0, 100)
-        blockedUntil = securityPrefs.getLong("blocked_until", 0L).coerceAtLeast(0L)
+        lockoutBootCount = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
+        blockedUntil = LockoutClockPolicy.restoreDeadline(
+            failedAttempts = failedAttempts,
+            savedBootCount = securityPrefs.getInt("lockout_boot_count", -2),
+            currentBootCount = lockoutBootCount,
+            savedDeadlineElapsed = securityPrefs.getLong("blocked_until_elapsed", 0L).coerceAtLeast(0L),
+            nowElapsed = SystemClock.elapsedRealtime()
+        )
+        // Persist the new boot identity and rebased deadline before accepting attempts.
+        securityPrefs.edit()
+            .putInt("lockout_boot_count", lockoutBootCount)
+            .putLong("blocked_until_elapsed", blockedUntil)
+            .commit()
         startForeground(NOTIFICATION_ID, buildNotification())
 
         // Register exactly once and include unlock-after-keyguard so a fresh
@@ -175,7 +189,7 @@ class ProtectionService : Service() {
             ACTION_RESET_ATTEMPTS -> {
                 failedAttempts = 0
                 blockedUntil = 0L
-                securityPrefs.edit().putInt("failed_attempts", 0).putLong("blocked_until", 0L).commit()
+                securityPrefs.edit().putInt("failed_attempts", 0).putLong("blocked_until_elapsed", 0L).putInt("lockout_boot_count", lockoutBootCount).commit()
             }
             ACTION_BIOMETRIC_UNLOCK -> {
                 val target = intent?.getStringExtra(EXTRA_TARGET_PACKAGE)
@@ -186,7 +200,7 @@ class ProtectionService : Service() {
                     unlockedPackage = target
                     val timeoutSeconds = getSharedPreferences(PREFS, MODE_PRIVATE)
                         .getInt("unlock_timeout_seconds", 0).coerceIn(0, 3600)
-                    unlockedUntil = UnlockTimeoutPolicy.deadline(System.currentTimeMillis(), timeoutSeconds)
+                    unlockedUntil = UnlockTimeoutPolicy.deadline(SystemClock.elapsedRealtime(), timeoutSeconds)
                     removeLock()
                 }
             }
@@ -324,7 +338,7 @@ class ProtectionService : Service() {
                     error.text = "Secure credential state is unavailable. App remains locked; use secure recovery from N APP LOCK Settings."
                     return@setOnClickListener
                 }
-                if (PinLockoutPolicy.isBlocked(blockedUntil, System.currentTimeMillis())) {
+                if (PinLockoutPolicy.isBlocked(blockedUntil, SystemClock.elapsedRealtime())) {
                     error.text = "Too many attempts. Try again later."
                     return@setOnClickListener
                 }
@@ -365,10 +379,11 @@ class ProtectionService : Service() {
                             failedAttempts = (failedAttempts + 1).coerceAtMost(100)
                             val lockoutMs = PinLockoutPolicy.durationMillis(failedAttempts)
                             if (lockoutMs > 0L) {
-                                blockedUntil = PinLockoutPolicy.deadline(System.currentTimeMillis(), failedAttempts)
+                                blockedUntil = PinLockoutPolicy.deadline(SystemClock.elapsedRealtime(), failedAttempts)
                                 val persisted = securityPrefs.edit()
                                     .putInt("failed_attempts", failedAttempts)
-                                    .putLong("blocked_until", blockedUntil)
+                                    .putLong("blocked_until_elapsed", blockedUntil)
+                                    .putInt("lockout_boot_count", lockoutBootCount)
                                     .commit()
                                 if (!persisted) {
                                     unlockUnavailable = true
