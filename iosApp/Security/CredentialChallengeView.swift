@@ -72,6 +72,11 @@ struct CredentialChallengeView: View {
                 do { kind = try store.configuredKind() ?? .pin }
                 catch { errorMessage = "Secure credential data is unavailable." }
             }
+            .onDisappear {
+                // Clear any entered secret when the challenge is dismissed.
+                value = ""
+                nodes.removeAll()
+            }
         }
     }
 }
