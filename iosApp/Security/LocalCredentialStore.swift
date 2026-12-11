@@ -77,6 +77,7 @@ struct LocalCredentialStore {
             verifier: verifier,
             iterations: iterations
         )
+        try vault.delete(for: failureKey)
         try vault.write(try JSONEncoder().encode(record), for: recordKey)
     }
 
