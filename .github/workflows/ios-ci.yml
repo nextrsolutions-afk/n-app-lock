@@ -34,7 +34,7 @@ jobs:
         run: |
           set -euxo pipefail
           xcodebuild -version
-          xcodebuild -project iosApp/NAppLock.xcodeproj -scheme NAppLock -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath iosApp/build/DerivedData -arch arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -project iosApp/NAppLock.xcodeproj -scheme NAppLock -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath iosApp/build/DerivedData ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
       - name: Upload iOS simulator app
         uses: actions/upload-artifact@v6
         with:
