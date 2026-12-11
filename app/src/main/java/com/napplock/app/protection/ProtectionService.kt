@@ -257,7 +257,7 @@ class ProtectionService : Service() {
         // disabled below unless a valid stored credential type was read.
         val credentialType = credentialTypeResult.getOrNull() ?: CredentialType.PIN
         val biometricEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
-            .getBoolean("biometric_unlock_enabled", false)
+            .getBoolean("biometric_unlock_enabled", true)
         val biometricAvailable = runCatching {
             BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
                 BiometricManager.BIOMETRIC_SUCCESS
@@ -419,23 +419,8 @@ class ProtectionService : Service() {
                 }
             }
         }
-        val biometric = Button(this).apply {
-            text = "Unlock with biometric"
-            visibility = if (fingerprintFirst && !credentialUnavailable && !lockoutUnavailable) android.view.View.VISIBLE else android.view.View.GONE
-            setOnClickListener {
-                if (unlockUnavailable) {
-                    error.text = "Secure credential state is unavailable. App remains locked; use secure recovery from N APP LOCK Settings."
-                    return@setOnClickListener
-                }
-                val authIntent = Intent(this@ProtectionService, com.napplock.app.BiometricUnlockActivity::class.java)
-                    .putExtra(EXTRA_TARGET_PACKAGE, target)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-                runCatching { startActivity(authIntent) }
-                    .onFailure { error.text = "Could not open biometric authentication. Use your app credential." }
-            }
-        }
         val pinFallback = Button(this).apply {
-            text = "Use app credential instead"
+            text = if (credentialType == CredentialType.PIN) "Use PIN instead" else "Use app credential instead"
             visibility = if (fingerprintFirst && !credentialUnavailable && !lockoutUnavailable) android.view.View.VISIBLE else android.view.View.GONE
             setOnClickListener {
                 credentialInput.visibility = if (credentialType == CredentialType.PATTERN) android.view.View.GONE else android.view.View.VISIBLE
@@ -459,7 +444,6 @@ class ProtectionService : Service() {
             setBackgroundColor(0xFF0B1020.toInt())
             addView(title, matchParams())
             addView(subtitle, matchParams())
-            addView(biometric, matchParams())
             addView(pinFallback, matchParams())
             addView(credentialInput, matchParams())
             addView(patternText, matchParams())
@@ -485,10 +469,23 @@ class ProtectionService : Service() {
             dimAmount = 0.92f
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         }
-        runCatching { windowManager.addView(panel, params) }.onFailure {
-            lockView = null
-            Toast.makeText(this, "Could not show lock screen. Check Display over other apps permission.", Toast.LENGTH_LONG).show()
-        }
+        runCatching { windowManager.addView(panel, params) }
+            .onSuccess {
+                // Ask Android to show its trusted biometric sheet immediately when
+                // the protected app is intercepted. The credential fallback stays
+                // visible on the lock surface throughout.
+                if (fingerprintFirst && !credentialUnavailable && !lockoutUnavailable) {
+                    val authIntent = Intent(this@ProtectionService, com.napplock.app.BiometricUnlockActivity::class.java)
+                        .putExtra(EXTRA_TARGET_PACKAGE, target)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                    runCatching { startActivity(authIntent) }
+                        .onFailure { error.text = "Automatic biometric prompt was blocked by Android. Use the credential button below." }
+                }
+            }
+            .onFailure {
+                lockView = null
+                Toast.makeText(this, "Could not show lock screen. Check Display over other apps permission.", Toast.LENGTH_LONG).show()
+            }
     }
 
     private fun matchParams() = LinearLayout.LayoutParams(
