@@ -352,6 +352,13 @@ private struct SettingsView: View {
                     Button("Cancel") { isCredentialEditorPresented = false }
                 }
             }
+            .onDisappear {
+                // Do not retain plaintext credentials in view state after the editor closes.
+                credentialInput = ""
+                credentialConfirmation = ""
+                patternNodes.removeAll()
+                confirmationPatternNodes.removeAll()
+            }
         }
     }
 }
