@@ -362,7 +362,8 @@ class ProtectionService : Service() {
                             failedAttempts = 0
                             blockedUntil = 0L
                             val resetPersisted = securityPrefs.edit()
-                                .putInt("failed_attempts", 0).putLong("blocked_until", 0L).commit()
+                                .putInt("failed_attempts", 0).putLong("blocked_until_elapsed", 0L)
+                                .putInt("lockout_boot_count", lockoutBootCount).commit()
                             if (!resetPersisted) {
                                 // A valid credential may unlock this app now, but the
                                 // old persisted lockout remains authoritative next time.
@@ -372,7 +373,7 @@ class ProtectionService : Service() {
                             unlockedPackage = target
                             val timeoutSeconds = getSharedPreferences(PREFS, MODE_PRIVATE)
                                 .getInt("unlock_timeout_seconds", 0).coerceIn(0, 3600)
-                            unlockedUntil = UnlockTimeoutPolicy.deadline(System.currentTimeMillis(), timeoutSeconds)
+                            unlockedUntil = UnlockTimeoutPolicy.deadline(SystemClock.elapsedRealtime(), timeoutSeconds)
                             removeLock()
                         } else {
                             SecurityHistory.record(this@ProtectionService, "Incorrect credential", target)
@@ -526,7 +527,8 @@ class ProtectionService : Service() {
             return context.getSharedPreferences("n_app_lock_attempts", Context.MODE_PRIVATE)
                 .edit()
                 .putInt("failed_attempts", 0)
-                .putLong("blocked_until", 0L)
+                .putLong("blocked_until_elapsed", 0L)
+                .putInt("lockout_boot_count", Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1))
                 .commit()
         }
     }
