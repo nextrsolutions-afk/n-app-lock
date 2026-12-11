@@ -116,7 +116,7 @@ class PinRecoveryActivity : FragmentActivity() {
             setPadding(48, 8, 48, 0)
         }
         val explanation = TextView(this).apply {
-            text = "Android verified your device identity. Create a new 4–6 digit N APP LOCK PIN. Recovery changes any previous PIN, pattern, or password to this new PIN."
+            text = getString(com.napplock.app.R.string.recovery_new_pin_message)
             gravity = Gravity.START
         }
         val newPin = EditText(this).apply {

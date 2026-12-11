@@ -229,11 +229,9 @@ class ProtectionService : Service() {
 
     private fun buildNotification(): Notification {
         val channelId = "n_app_lock_protection"
-        if (Build.VERSION.SDK_INT >= 26) {
-            val channel = NotificationChannel(channelId, "App protection", NotificationManager.IMPORTANCE_LOW)
-            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-        }
-        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channelId) else Notification.Builder(this)
+        val channel = NotificationChannel(channelId, "App protection", NotificationManager.IMPORTANCE_LOW)
+        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        val builder = Notification.Builder(this, channelId)
         return builder.setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentTitle("N APP LOCK is active")
             .setContentText("Monitoring the apps you selected")
@@ -252,7 +250,7 @@ class ProtectionService : Service() {
             }
         }
         val brandName = TextView(this).apply {
-            text = "N APP LOCK"
+            text = getString(com.napplock.app.R.string.app_name)
             textSize = 19f
             letterSpacing = 0.14f
             setTextColor(0xFF63E6BE.toInt())
@@ -260,7 +258,7 @@ class ProtectionService : Service() {
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         }
         val brandCaption = TextView(this).apply {
-            text = "SECURED BY N APP LOCK"
+            text = getString(com.napplock.app.R.string.secured_by_n_app_lock)
             textSize = 10f
             letterSpacing = 0.16f
             setTextColor(0xFF9AA6C2.toInt())
@@ -274,7 +272,7 @@ class ProtectionService : Service() {
             addView(brandCaption, matchParams())
         }
         val title = TextView(this).apply {
-            text = "App protected"
+            text = getString(com.napplock.app.R.string.app_protected)
             textSize = 24f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -353,7 +351,7 @@ class ProtectionService : Service() {
             visibility = if (credentialType == CredentialType.PATTERN && !credentialUnavailable) android.view.View.VISIBLE else android.view.View.GONE
             addView(patternInputView, matchParams())
             addView(Button(this@ProtectionService).apply {
-                text = "Clear pattern"
+                text = getString(com.napplock.app.R.string.clear_pattern)
                 setFilterTouchesWhenObscured(true)
                 setOnClickListener {
                     patternSequence.clear()
@@ -368,16 +366,16 @@ class ProtectionService : Service() {
             gravity = Gravity.CENTER
         }
         val unlock = Button(this).apply {
-            text = "Unlock app"
+            text = getString(com.napplock.app.R.string.unlock_app)
             setFilterTouchesWhenObscured(true)
             visibility = if (fingerprintFirst || credentialUnavailable || lockoutUnavailable) android.view.View.GONE else android.view.View.VISIBLE
             setOnClickListener {
                 if (unlockUnavailable) {
-                    error.text = "Secure credential state is unavailable. App remains locked; use secure recovery from N APP LOCK Settings."
+                    error.text = getString(com.napplock.app.R.string.secure_credential_state_unavailable)
                     return@setOnClickListener
                 }
                 if (PinLockoutPolicy.isBlocked(blockedUntil, SystemClock.elapsedRealtime())) {
-                    error.text = "Too many attempts. Try again later."
+                    error.text = getString(com.napplock.app.R.string.too_many_attempts_try_later)
                     return@setOnClickListener
                 }
                 val entered = if (credentialType == CredentialType.PATTERN) patternSequence.joinToString("-") else credentialInput.text?.toString().orEmpty()
@@ -395,7 +393,7 @@ class ProtectionService : Service() {
                         if (verification.isFailure) {
                             unlockUnavailable = true
                             isEnabled = false
-                            error.text = "Secure credential storage could not be read. App remains locked; use secure recovery from N APP LOCK Settings."
+                            error.text = getString(com.napplock.app.R.string.secure_credential_storage_unavailable)
                         } else if (verification.getOrDefault(false)) {
                             failedAttempts = 0
                             blockedUntil = 0L
@@ -405,7 +403,7 @@ class ProtectionService : Service() {
                             if (!resetPersisted) {
                                 // A valid credential may unlock this app now, but the
                                 // old persisted lockout remains authoritative next time.
-                                error.text = "Credential accepted. Previous lockout state could not be cleared and may still apply on the next app launch."
+                                error.text = getString(com.napplock.app.R.string.credential_accepted_lockout_not_cleared)
                             }
                             SecurityHistory.record(this@ProtectionService, "Credential accepted", target)
                             unlockedPackage = target
@@ -427,7 +425,7 @@ class ProtectionService : Service() {
                                 if (!persisted) {
                                     unlockUnavailable = true
                                     isEnabled = false
-                                    error.text = "Security lockout could not be saved. App remains locked; use secure recovery from N APP LOCK Settings."
+                                    error.text = getString(com.napplock.app.R.string.security_lockout_not_saved)
                                     return@post
                                 }
                                 val lockoutMinutes = (lockoutMs / 60_000L).coerceAtLeast(1)
@@ -441,9 +439,9 @@ class ProtectionService : Service() {
                                 if (!persisted) {
                                     unlockUnavailable = true
                                     isEnabled = false
-                                    error.text = "Security attempt counter could not be saved. App remains locked; use secure recovery from N APP LOCK Settings."
+                                    error.text = getString(com.napplock.app.R.string.security_attempt_counter_not_saved)
                                 } else {
-                                    error.text = "Incorrect credential. ${5 - (failedAttempts % 5)} attempts until temporary lockout."
+                                    error.text = getString(com.napplock.app.R.string.incorrect_credential_attempts_until_lockout, 5 - (failedAttempts % 5))
                                 }
                             }
                         }
@@ -460,11 +458,11 @@ class ProtectionService : Service() {
                 patternText.visibility = if (credentialType == CredentialType.PATTERN) android.view.View.VISIBLE else android.view.View.GONE
                 unlock.visibility = android.view.View.VISIBLE
                 visibility = android.view.View.GONE
-                subtitle.text = "Enter your N APP LOCK credential to continue."
+                subtitle.text = getString(com.napplock.app.R.string.enter_n_app_lock_credential)
             }
         }
         val recoveryHint = TextView(this).apply {
-            text = "Forgot your credential? Open N APP LOCK from your launcher, then choose Settings > Recover credential."
+            text = getString(com.napplock.app.R.string.forgot_credential_recovery_hint)
             textSize = 12f
             setTextColor(0xFFB8C2D8.toInt())
             gravity = Gravity.CENTER
@@ -494,7 +492,7 @@ class ProtectionService : Service() {
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
-            if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_DIM_BEHIND or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_SECURE,
             PixelFormat.TRANSLUCENT
         ).apply {
@@ -512,7 +510,7 @@ class ProtectionService : Service() {
                         .putExtra(EXTRA_TARGET_PACKAGE, target)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
                     runCatching { startActivity(authIntent) }
-                        .onFailure { error.text = "Automatic biometric prompt was blocked by Android. Use the credential button below." }
+                        .onFailure { error.text = getString(com.napplock.app.R.string.automatic_biometric_prompt_blocked) }
                 }
             }
             .onFailure {
@@ -553,8 +551,7 @@ class ProtectionService : Service() {
             if (!prerequisitesReady) return false
 
             return try {
-                if (Build.VERSION.SDK_INT >= 26) appContext.startForegroundService(intent)
-                else appContext.startService(intent)
+                appContext.startForegroundService(intent)
                 val saved = prefs.edit()
                     .putBoolean("protection_enabled", true)
                     .putBoolean("boot_recovery_needs_attention", false)

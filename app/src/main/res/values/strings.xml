@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">N APP LOCK</string>
+    <string name="secured_by_n_app_lock">SECURED BY N APP LOCK</string>
+    <string name="app_protected">App protected</string>
+    <string name="clear_pattern">Clear pattern</string>
+    <string name="unlock_app">Unlock app</string>
+    <string name="secure_credential_state_unavailable">Secure credential state is unavailable. App remains locked; use secure recovery from N APP LOCK Settings.</string>
+    <string name="too_many_attempts_try_later">Too many attempts. Try again later.</string>
+    <string name="secure_credential_storage_unavailable">Secure credential storage could not be read. App remains locked; use secure recovery from N APP LOCK Settings.</string>
+    <string name="credential_accepted_lockout_not_cleared">Credential accepted. Previous lockout state could not be cleared and may still apply on the next app launch.</string>
+    <string name="security_lockout_not_saved">Security lockout could not be saved. App remains locked; use secure recovery from N APP LOCK Settings.</string>
+    <string name="security_attempt_counter_not_saved">Security attempt counter could not be saved. App remains locked; use secure recovery from N APP LOCK Settings.</string>
+    <string name="incorrect_credential_attempts_until_lockout">Incorrect credential. %1$d attempts until temporary lockout.</string>
+    <string name="enter_n_app_lock_credential">Enter your N APP LOCK credential to continue.</string>
+    <string name="forgot_credential_recovery_hint">Forgot your credential? Open N APP LOCK from your launcher, then choose Settings &gt; Recover credential.</string>
+    <string name="automatic_biometric_prompt_blocked">Automatic biometric prompt was blocked by Android. Use the credential button below.</string>
+    <string name="recovery_new_pin_message">Android verified your device identity. Create a new 4–6 digit N APP LOCK PIN. Recovery changes any previous PIN, pattern, or password to this new PIN.</string>
+</resources>
