@@ -35,7 +35,7 @@ struct CredentialChallengeView: View {
                                 .accessibilityLabel("Pattern node \(node)")
                             }
                         }
-                        Button("Clear pattern", role: .secondary) { nodes.removeAll() }
+                        Button("Clear pattern") { nodes.removeAll() }
                     } else {
                         SecureField(kind == .pin ? "Enter PIN" : "Enter password", text: $value)
                             .keyboardType(kind == .pin ? .numberPad : .default)
