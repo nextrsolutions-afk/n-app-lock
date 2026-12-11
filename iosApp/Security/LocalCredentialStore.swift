@@ -138,7 +138,8 @@ struct LocalCredentialStore {
         } else {
             state = CredentialFailureState()
         }
-        state.failureCount += 1
+        // Saturate the counter so corrupted/extreme state cannot overflow an Int.
+        if state.failureCount < 12 { state.failureCount += 1 }
         let duration: TimeInterval
         switch state.failureCount {
         case 5...7: duration = 60
