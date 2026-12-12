@@ -23,7 +23,8 @@ class ManifestSecurityTest {
         context.packageName,
         PackageManager.GET_ACTIVITIES or
             PackageManager.GET_RECEIVERS or
-            PackageManager.GET_SERVICES
+            PackageManager.GET_SERVICES or
+            PackageManager.GET_PERMISSIONS
     )
 
     @Test
