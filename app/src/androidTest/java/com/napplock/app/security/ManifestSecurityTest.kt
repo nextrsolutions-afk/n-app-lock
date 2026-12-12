@@ -1,6 +1,7 @@
 package com.napplock.app.security
 
 import android.content.pm.PackageManager
+import org.xmlpull.v1.XmlPullParser
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertFalse
@@ -60,6 +61,61 @@ class ManifestSecurityTest {
             assertFalse("Service must not be exported: ${service.name}", service.exported)
         }
         assertNotNull("Package info must be readable", info)
+    }
+
+    private fun excludedDomains(resourceId: Int, requiredScopes: Set<String> = emptySet()): Map<String, Set<String>> {
+        val parser = context.resources.getXml(resourceId)
+        val exclusions = mutableMapOf<String, MutableSet<String>>()
+        val scopesSeen = mutableSetOf<String>()
+        try {
+            var event = parser.eventType
+            var currentScope: String? = null
+            while (event != XmlPullParser.END_DOCUMENT) {
+                if (event == XmlPullParser.START_TAG) {
+                    when (parser.name) {
+                        "cloud-backup", "device-transfer" -> {
+                            currentScope = parser.name
+                            scopesSeen += parser.name
+                        }
+                        "exclude" -> {
+                            val scope = currentScope ?: "full-backup"
+                            val domain = parser.getAttributeValue(null, "domain") ?: ""
+                            val path = parser.getAttributeValue(null, "path") ?: ""
+                            if (path == ".") exclusions.getOrPut(scope) { mutableSetOf() } += domain
+                        }
+                    }
+                } else if (event == XmlPullParser.END_TAG &&
+                    (parser.name == "cloud-backup" || parser.name == "device-transfer")
+                ) {
+                    currentScope = null
+                }
+                event = parser.next()
+            }
+        } finally {
+            parser.close()
+        }
+        assertTrue("All required backup scopes must be present", scopesSeen.containsAll(requiredScopes))
+        return exclusions.mapValues { it.value.toSet() }
+    }
+
+    @Test
+    fun backupRulesExcludePrivateAppDataFromEveryBackupChannel() {
+        val fullBackup = excludedDomains(com.napplock.app.R.xml.backup_rules)
+        val fullDomains = fullBackup["full-backup"].orEmpty()
+        assertTrue("Full backup must exclude app files", fullDomains.contains("file"))
+        assertTrue("Full backup must exclude app databases", fullDomains.contains("database"))
+        assertTrue("Full backup must exclude shared preferences", fullDomains.contains("sharedpref"))
+
+        val extraction = excludedDomains(
+            com.napplock.app.R.xml.data_extraction_rules,
+            setOf("cloud-backup", "device-transfer")
+        )
+        for (scope in setOf("cloud-backup", "device-transfer")) {
+            val domains = extraction[scope].orEmpty()
+            assertTrue("$scope must exclude app files", domains.contains("file"))
+            assertTrue("$scope must exclude app databases", domains.contains("database"))
+            assertTrue("$scope must exclude shared preferences", domains.contains("sharedpref"))
+        }
     }
 
     @Test
