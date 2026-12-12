@@ -63,19 +63,36 @@ jobs:
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
       - name: Start Android emulator for security instrumentation tests
-        timeout-minutes: 12
+        timeout-minutes: 20
         run: |
           set -euxo pipefail
           echo no | avdmanager create avd --force --name n-app-lock-ci --package "system-images;android-35;google_apis;x86_64" --device pixel_2
-          "$ANDROID_HOME/emulator/emulator" -avd n-app-lock-ci -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -accel auto -wipe-data > /tmp/n-app-lock-emulator.log 2>&1 &
-          timeout 120 adb wait-for-device
-          for attempt in $(seq 1 90); do
-            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd n-app-lock-ci -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel off -memory 2048 -cores 2 -wipe-data > /tmp/n-app-lock-emulator.log 2>&1 &
+          EMULATOR_PID=$!
+          if ! timeout 300 adb wait-for-device; then
+            echo "Android emulator did not register with ADB. Emulator output:"
+            cat /tmp/n-app-lock-emulator.log || true
+            exit 1
+          fi
+          BOOTED=false
+          for attempt in $(seq 1 180); do
+            if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+              echo "Android emulator process exited unexpectedly. Emulator output:"
+              cat /tmp/n-app-lock-emulator.log || true
+              exit 1
+            fi
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r')" = "1" ]; then
+              BOOTED=true
               break
             fi
             sleep 5
           done
-          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+          if [ "$BOOTED" != "true" ]; then
+            echo "Android emulator failed to finish booting. Emulator output:"
+            cat /tmp/n-app-lock-emulator.log || true
+            exit 1
+          fi
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
