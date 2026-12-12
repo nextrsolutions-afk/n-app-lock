@@ -21,29 +21,24 @@ object PinConfirmationThrottle {
     private fun bootCount(context: Context): Int =
         Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
 
-    private fun readAttempts(prefs: android.content.SharedPreferences): Int? =
-        runCatching { prefs.getInt(ATTEMPTS, 0) }.getOrNull()?.takeIf { it in 0..100 }
-
     fun remainingLockoutMillis(
         context: Context,
         nowMillis: Long = SystemClock.elapsedRealtime()
     ): Long = synchronized(lock) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val attempts = readAttempts(prefs) ?: return@synchronized -1L
-        val savedDeadline = runCatching { prefs.getLong(BLOCKED_UNTIL, 0L) }
-            .getOrNull()?.takeIf { it >= 0L } ?: return@synchronized -1L
-        val savedBoot = runCatching { prefs.getInt(BOOT_COUNT, -2) }
-            .getOrNull() ?: return@synchronized -1L
-        val currentBoot = runCatching { bootCount(context) }.getOrNull()
-            ?.takeIf { it >= 0 } ?: return@synchronized -1L
+        val attempts = prefs.getInt(ATTEMPTS, 0).coerceIn(0, 100)
+        val currentBoot = bootCount(context)
+        if (currentBoot < 0) return@synchronized -1L
         val deadline = LockoutClockPolicy.restoreDeadline(
             failedAttempts = attempts,
-            savedBootCount = savedBoot,
+            savedBootCount = prefs.getInt(BOOT_COUNT, -2),
             currentBootCount = currentBoot,
-            savedDeadlineElapsed = savedDeadline,
+            savedDeadlineElapsed = prefs.getLong(BLOCKED_UNTIL, 0L).coerceAtLeast(0L),
             nowElapsed = nowMillis
         )
-        if (savedBoot != currentBoot || savedDeadline != deadline) {
+        if (prefs.getInt(BOOT_COUNT, -2) != currentBoot ||
+            prefs.getLong(BLOCKED_UNTIL, 0L) != deadline
+        ) {
             val persisted = prefs.edit()
                 .putInt(BOOT_COUNT, currentBoot)
                 .putLong(BLOCKED_UNTIL, deadline)
@@ -58,10 +53,9 @@ object PinConfirmationThrottle {
         nowMillis: Long = SystemClock.elapsedRealtime()
     ): Long = synchronized(lock) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val previousAttempts = readAttempts(prefs) ?: return@synchronized -1L
-        val attempts = (previousAttempts + 1).coerceAtMost(100)
-        val currentBoot = runCatching { bootCount(context) }.getOrNull()
-            ?.takeIf { it >= 0 } ?: return@synchronized -1L
+        val attempts = (prefs.getInt(ATTEMPTS, 0) + 1).coerceAtMost(100)
+        val currentBoot = bootCount(context)
+        if (currentBoot < 0) return@synchronized -1L
         val blockedUntil = PinLockoutPolicy.deadline(nowMillis, attempts)
         val persisted = prefs.edit()
             .putInt(ATTEMPTS, attempts)
@@ -71,13 +65,13 @@ object PinConfirmationThrottle {
         if (!persisted) -1L else (blockedUntil - nowMillis).coerceAtLeast(0L)
     }
 
-    /** A valid authentication is not accepted for control actions unless reset is durable. */
-    fun recordSuccess(context: Context): Boolean = synchronized(lock) {
-        val currentBoot = runCatching { bootCount(context) }.getOrNull()
-            ?.takeIf { it >= 0 } ?: return@synchronized false
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putInt(ATTEMPTS, 0).putLong(BLOCKED_UNTIL, 0L)
-            .putInt(BOOT_COUNT, currentBoot).commit()
+    fun recordSuccess(context: Context) {
+        synchronized(lock) {
+            val currentBoot = bootCount(context)
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putInt(ATTEMPTS, 0).putLong(BLOCKED_UNTIL, 0L)
+                .putInt(BOOT_COUNT, currentBoot).commit()
+        }
     }
 
     /** Clear control-action throttling only after the user completes secure recovery. */
