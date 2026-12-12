@@ -36,17 +36,19 @@ A standalone, privacy-first app-protection project for Android and iOS. The Andr
 
 This is best-effort protection, not a system-level launch interceptor. Usage Access, overlay permission, background execution limits, multi-window behavior, and manufacturer battery policies affect reliability. An ordinary Android app cannot reliably prevent a user or OS settings screen from force-stopping or uninstalling it; PIN confirmation protects in-app controls, but is not a force-stop/uninstall barrier. The initial app inventory includes launcher-visible apps only; it is not a complete list of every installed package. The user must start protection and grant the required special access. No Device Admin or Device Owner mode is enabled. No camera-based intruder capture is implemented.
 
-## Implemented iOS foundation
+## Implemented iOS functionality
 
-- Two primary destinations: Overview and My Apps.
-- FamilyActivityPicker app/site selection, user-requested Family Controls authorization, and ManagedSettings shield application.
-- iOS requires system biometric/device authentication (Touch ID, Face ID, or device passcode fallback) before changing the protected-app selection or disabling protection.
-- Locally persisted FamilyActivitySelection tokens and authorization status display.
-- Settings access from the My Apps overflow.
+- Two primary destinations: Overview and My Apps, with FamilyActivityPicker selection and Apple's ManagedSettings shields.
+- Family Controls authorization is requested through the user-facing flow; selected app/site tokens and protection state are stored locally in device-only Keychain storage.
+- Optional local PIN (4–6 digits), 3×3 swipe pattern (4–9 unique nodes), or password (8–64 characters with letters and numbers) gates sensitive N APP LOCK settings and actions.
+- Credential verifiers use PBKDF2-HMAC-SHA256 with a random salt and 600,000 iterations; raw credentials are not stored. Failed attempts are persisted in Keychain and trigger escalating lockouts.
+- Changing the protected-app selection or disabling protection requires the configured app credential (when enabled) and iOS device authentication. Changing an existing credential requires device authentication.
+- Pattern entry supports continuous swipe selection and automatic insertion of skipped intermediate dots.
+- Keychain persistence failures block state changes rather than showing a false success; existing OS-managed shields are preserved if secure state cannot be loaded.
 
 ### iOS limitations and remaining work
 
-iOS does not allow an ordinary third-party app to intercept arbitrary app launches or enumerate all installed apps. Protection uses Apple's Screen Time authorization and shield model. The iOS client is a foundation, not a complete feature-parity app: standalone PIN/pattern/password/Face ID unlock, scheduling, and richer recovery/settings flows remain to be implemented. The current iOS activity history is informational; it is not an authentication or tamper-proof audit log. Distribution requires the appropriate Apple Family Controls entitlement and signing configuration. CI simulator builds do not constitute a signed App Store IPA or device-level validation.
+iOS does not allow an ordinary third-party app to intercept arbitrary app launches or enumerate all installed apps. The local PIN/pattern/password protects N APP LOCK's own sensitive settings/actions; it is **not** a custom unlock prompt for every other iOS app. App protection uses Apple's Screen Time authorization and shield model. Scheduling and richer recovery/settings flows remain future work. The activity history is informational, not a tamper-proof audit log. Distribution requires Apple's Family Controls entitlement approval and signing configuration. CI simulator builds do not constitute a signed App Store IPA or device-level validation.
 
 ## Security and privacy
 
@@ -61,11 +63,11 @@ iOS does not allow an ordinary third-party app to intercept arbitrary app launch
 
 ## Verification status
 
-CI is the source of truth for build/test status. On source commit `6a6aa844a1565e95847eff92777c5cc10f1bbbec`, both automated workflows completed successfully on 2026-12-10:
-- Android workflow run `48510119237`: Android build and test steps succeeded; debug APK artifact upload succeeded.
-- iOS workflow run `48510119223`: shared framework build, iOS simulator app build and artifact upload succeeded.
+CI is the source of truth for build/test status. On source commit `16f57e31a7081bd0abc3e07c3de7bb5cfc84c15d`, both latest main-branch workflows completed successfully on 2026-12-11:
+- Android CI run `48805500838`: debug APK and minified release APK assembly, release lint, Android unit tests, and shared Android host tests all succeeded.
+- iOS CI run `48805500708`: shared Kotlin iOS Simulator framework build, iOS Simulator app build, and simulator artifact upload all succeeded.
 
-The Android artifact is `n-app-lock-android-debug`; the iOS artifact is `n-app-lock-ios-simulator`. These are CI artifacts, not store-signed release packages. CI success does not prove all features work on every physical device, nor does it prove Apple distribution entitlement approval or store policy acceptance.
+The Android workflow uploads the debug APK and minified release APK as separate CI artifacts; the iOS workflow uploads an unsigned simulator app. These are test artifacts, not store-signed release packages. CI success does not prove every feature works on physical devices, nor does it prove Apple distribution entitlement approval or store policy acceptance.
 
 Physical-device testing has been reported by the project owner. Continue recording the exact device model, Android/iOS version, app build commit, test scenario and result for each manual verification. Do not mark a device-specific issue resolved without reproducing the fix on the affected device.
 
