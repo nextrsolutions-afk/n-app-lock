@@ -63,11 +63,11 @@ iOS does not allow an ordinary third-party app to intercept arbitrary app launch
 
 ## Verification status
 
-CI is the source of truth for build/test status. On source commit `16f57e31a7081bd0abc3e07c3de7bb5cfc84c15d`, both latest main-branch workflows completed successfully on 2026-12-11:
-- Android CI run `48805500838`: debug APK and minified release APK assembly, release lint, Android unit tests, and shared Android host tests all succeeded.
-- iOS CI run `48805500708`: shared Kotlin iOS Simulator framework build, iOS Simulator app build, and simulator artifact upload all succeeded.
+CI is the source of truth for build/test status. On source commit `740518b76aa80947ab406e533d75f2ddef64aa32`, both main-branch workflows completed successfully on 2026-12-12:
+- Android CI run `48946660976`: debug APK and minified release APK assembly, release lint, Android unit tests, and shared Android host tests all succeeded.
+- iOS CI run `48946660967`: shared Kotlin iOS Simulator framework build, iOS Simulator app build, and simulator artifact upload all succeeded.
 
-The Android workflow uploads the debug APK and minified release APK as separate CI artifacts; the iOS workflow uploads an unsigned simulator app. These are test artifacts, not store-signed release packages. CI success does not prove every feature works on physical devices, nor does it prove Apple distribution entitlement approval or store policy acceptance.
+The Android workflow uploads debug and minified release APKs as separate CI artifacts; the iOS workflow uploads an unsigned simulator app. These are test artifacts, not store-signed release packages. CI success does not prove every feature works on physical devices, nor does it prove Apple distribution entitlement approval or store policy acceptance.
 
 Physical-device testing has been reported by the project owner. Continue recording the exact device model, Android/iOS version, app build commit, test scenario and result for each manual verification. Do not mark a device-specific issue resolved without reproducing the fix on the affected device.
 
