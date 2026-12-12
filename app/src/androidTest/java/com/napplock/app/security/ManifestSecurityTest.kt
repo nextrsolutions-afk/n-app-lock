@@ -1,6 +1,9 @@
 package com.napplock.app.security
 
 import android.content.pm.PackageManager
+import android.content.Intent
+import android.view.WindowManager
+import com.napplock.app.MainActivity
 import org.xmlpull.v1.XmlPullParser
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -115,6 +118,22 @@ class ManifestSecurityTest {
             assertTrue("$scope must exclude app files", domains.contains("file"))
             assertTrue("$scope must exclude app databases", domains.contains("database"))
             assertTrue("$scope must exclude shared preferences", domains.contains("sharedpref"))
+        }
+    }
+
+    @Test
+    fun mainActivityPreventsScreenshotsAndRecentTaskPreviews() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val activity = instrumentation.startActivitySync(
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        try {
+            assertTrue(
+                "MainActivity must set FLAG_SECURE to block screenshots and insecure previews",
+                activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
+            )
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
         }
     }
 
