@@ -306,12 +306,11 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
                                     CredentialStore(AndroidKeystoreVault(context)).verify(candidate)
                                 }.getOrDefault(false)
                                 val remaining = if (accepted) {
-                                    PinConfirmationThrottle.recordSuccess(context)
-                                    0L
+                                    if (PinConfirmationThrottle.recordSuccess(context)) 0L else -1L
                                 } else {
                                     PinConfirmationThrottle.recordFailure(context)
                                 }
-                                accepted to remaining
+                                (accepted && remaining == 0L) to remaining
                             }
                         }
                         checkingAuth = false
@@ -670,7 +669,11 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                                                     }
                                                 )
                                             }
-                                            PinConfirmationThrottle.recordSuccess(context)
+                                            if (!PinConfirmationThrottle.recordSuccess(context)) {
+                                                throw IllegalArgumentException(
+                                                    "Security lockout state could not be saved. Credential was not changed."
+                                                )
+                                            }
                                         }
                                         store.create(selectedType, candidate)
                                     }
@@ -725,12 +728,11 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                             else {
                                 val accepted = runCatching { CredentialStore(AndroidKeystoreVault(context)).verify(candidate) }.getOrDefault(false)
                                 val remaining = if (accepted) {
-                                    PinConfirmationThrottle.recordSuccess(context)
-                                    0L
+                                    if (PinConfirmationThrottle.recordSuccess(context)) 0L else -1L
                                 } else {
                                     PinConfirmationThrottle.recordFailure(context)
                                 }
-                                accepted to remaining
+                                (accepted && remaining == 0L) to remaining
                             }
                         }
                         checkingStop = false
