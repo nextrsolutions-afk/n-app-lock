@@ -64,9 +64,16 @@ jobs:
           if-no-files-found: error
       - name: Start Android emulator for security instrumentation tests
         timeout-minutes: 20
+        env:
+          ANDROID_AVD_HOME: ${{ runner.temp }}/android-avd
         run: |
           set -euxo pipefail
-          echo no | avdmanager create avd --force --name n-app-lock-ci --package "system-images;android-35;google_apis;x86_64" --device pixel_2
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force --name n-app-lock-ci --package "system-images;android-35;google_apis;x86_64" --device pixel_2 --path "$ANDROID_AVD_HOME/n-app-lock-ci.avd"
+          echo "Created AVD files:"
+          ls -la "$ANDROID_AVD_HOME"
+          test -f "$ANDROID_AVD_HOME/n-app-lock-ci.ini"
+          avdmanager list avd
           adb start-server
           "$ANDROID_HOME/emulator/emulator" -avd n-app-lock-ci -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel off -memory 2048 -cores 2 -wipe-data > /tmp/n-app-lock-emulator.log 2>&1 &
           EMULATOR_PID=$!
