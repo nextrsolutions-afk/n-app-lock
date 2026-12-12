@@ -80,8 +80,10 @@ struct LocalCredentialStore {
             verifier: verifier,
             iterations: iterations
         )
-        try vault.delete(for: failureKey)
+        // Commit the new verifier before clearing any prior throttling state.
+        // If the cleanup fails, the old lockout remains in force (fail closed).
         try vault.write(try JSONEncoder().encode(record), for: recordKey)
+        try? vault.delete(for: failureKey)
     }
 
     func verify(_ value: String) throws -> Bool {
@@ -196,7 +198,8 @@ struct LocalCredentialStore {
     private static func validate(_ value: String, kind: LocalCredentialKind) throws {
         switch kind {
         case .pin:
-            guard value.count >= 4, value.count <= 6, value.allSatisfy(\.isNumber) else {
+            guard value.count >= 4, value.count <= 6,
+                  value.allSatisfy({ ("0"..."9").contains($0) }) else {
                 throw LocalCredentialError.invalidValue("PIN must contain 4 to 6 digits. Six digits are recommended.")
             }
         case .pattern:
