@@ -12,4 +12,8 @@ object UnlockTimeoutPolicy {
 
     fun isExpired(deadlineMillis: Long, nowMillis: Long): Boolean =
         deadlineMillis > 0L && nowMillis >= deadlineMillis
+
+    /** Ignore the app's own biometric activity while the lock surface is visible. */
+    fun shouldPreserveLockForInternalAuth(currentPackage: String?, ownPackage: String, lockVisible: Boolean): Boolean =
+        lockVisible && currentPackage == ownPackage
 }
