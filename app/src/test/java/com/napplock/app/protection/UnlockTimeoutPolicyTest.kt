@@ -26,6 +26,13 @@ class UnlockTimeoutPolicyTest {
         assertEquals(0L, UnlockTimeoutPolicy.deadline(10_000L, -10))
     }
 
+    @Test fun internalBiometricActivityDoesNotCountAsLeavingProtectedApp() {
+        assertTrue(UnlockTimeoutPolicy.shouldPreserveLockForInternalAuth("com.napplock.app", "com.napplock.app", true))
+        assertFalse(UnlockTimeoutPolicy.shouldPreserveLockForInternalAuth("com.napplock.app", "com.napplock.app", false))
+        assertFalse(UnlockTimeoutPolicy.shouldPreserveLockForInternalAuth("com.example.protected", "com.napplock.app", true))
+        assertFalse(UnlockTimeoutPolicy.shouldPreserveLockForInternalAuth(null, "com.napplock.app", true))
+    }
+
     @Test fun deadlineSaturatesInsteadOfOverflowing() {
         assertEquals(
             Long.MAX_VALUE,
