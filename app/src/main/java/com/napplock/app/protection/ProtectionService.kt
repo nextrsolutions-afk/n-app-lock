@@ -108,6 +108,13 @@ class ProtectionService : Service() {
                             handler.postDelayed(this, POLL_MS)
                             return@post
                         }
+                        if (UnlockTimeoutPolicy.shouldPreserveLockForInternalAuth(current, packageName, lockView != null)) {
+                            // BiometricUnlockActivity runs inside N APP LOCK. Do not treat this
+                            // brief foreground transition as leaving the protected app: preserve
+                            // lockedPackage and the overlay until the biometric callback is handled.
+                            handler.postDelayed(this, POLL_MS)
+                            return@post
+                        }
                         if (current == null) {
                             // Leaving an app (or turning the screen off) ends its temporary unlock.
                             unlockedPackage = null
