@@ -712,7 +712,9 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                                                     }
                                                 )
                                             }
-                                            PinConfirmationThrottle.recordSuccess(context)
+                                            if (!PinConfirmationThrottle.recordSuccess(context)) {
+                                                throw IllegalArgumentException("Security lockout state could not be reset safely. Credential was not changed.")
+                                            }
                                         }
                                         store.create(selectedType, candidate)
                                     }
@@ -766,13 +768,9 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                             if (wait != 0L) false to wait
                             else {
                                 val accepted = runCatching { CredentialStore(AndroidKeystoreVault(context)).verify(candidate) }.getOrDefault(false)
-                                val remaining = if (accepted) {
-                                    PinConfirmationThrottle.recordSuccess(context)
-                                    0L
-                                } else {
-                                    PinConfirmationThrottle.recordFailure(context)
-                                }
-                                accepted to remaining
+                                val reset = if (accepted) PinConfirmationThrottle.recordSuccess(context) else false
+                                val remaining = if (!accepted) PinConfirmationThrottle.recordFailure(context) else if (reset) 0L else -1L
+                                (accepted && reset) to remaining
                             }
                         }
                         checkingStop = false
