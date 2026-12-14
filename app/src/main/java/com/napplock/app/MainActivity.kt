@@ -193,6 +193,7 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
     var showChangeAuth by remember { mutableStateOf(false) }
     var authPin by remember { mutableStateOf("") }
     var authError by remember { mutableStateOf<String?>(null) }
+    var listSaveMessage by remember { mutableStateOf<String?>(null) }
     var pendingPackage by remember { mutableStateOf<String?>(null) }
     var pendingEnabled by remember { mutableStateOf(false) }
     var checkingAuth by remember { mutableStateOf(false) }
@@ -237,6 +238,7 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
             Tab(selected = selectedList == 1, onClick = { selectedList = 1 }, text = { Text("Unlocked Apps (${(apps.size - selected.size).coerceAtLeast(0)})") })
         }
         OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search apps") })
+        listSaveMessage?.let { Text(it, color = if (it.startsWith("Saved")) Mint else Color(0xFFFF7777), fontSize = 11.sp) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("All", "User", "System").forEach { filter ->
                 FilterChip(
@@ -278,7 +280,10 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
                                         .putStringSet(PROTECTED_APPS, updated.toSet()).commit()
                                     if (saved) {
                                         selected = updated
+                                        listSaveMessage = "Saved. Your master credential remains authorized for the rest of this app session."
                                         SecurityHistory.record(context, "Protected-app list changed", app.packageName)
+                                    } else {
+                                        listSaveMessage = "Could not save this app selection. Please try again."
                                     }
                                 } else {
                                     pendingPackage = app.packageName
@@ -340,13 +345,17 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
                                     .putStringSet(PROTECTED_APPS, updated.toSet()).commit()
                                 if (saved) {
                                     selected = updated
+                                    listSaveMessage = "Saved. Your master credential remains authorized for the rest of this app session."
                                     SecurityHistory.record(context, "Protected-app list changed", pkg)
+                                    showChangeAuth = false
+                                    authPin = ""
                                 } else {
-                                    authError = "The app list could not be saved. No app selection was changed."
+                                    authError = "The app list could not be saved. No app selection was changed. Try again."
                                 }
+                            } else {
+                                showChangeAuth = false
+                                authPin = ""
                             }
-                            showChangeAuth = false
-                            authPin = ""
                         } else {
                             authPin = ""
                             authError = when {
@@ -395,6 +404,8 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     var savingPin by remember { mutableStateOf(false) }
     var historyEntries by remember { mutableStateOf(SecurityHistory.recent(context, 8)) }
     val settingsPrefs = remember { context.getSharedPreferences(PREFS, 0) }
+    var biometricAvailable by remember { mutableStateOf(runCatching { BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS }.getOrDefault(false)) }
+    var biometricToggle by remember { mutableStateOf(settingsPrefs.getBoolean("biometric_unlock_enabled", true)) }
     var unlockTimeout by remember { mutableIntStateOf(settingsPrefs.getInt("unlock_timeout_seconds", 0)) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -430,6 +441,8 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         refreshHealth()
+        biometricAvailable = runCatching { BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS }.getOrDefault(false)
+        biometricToggle = settingsPrefs.getBoolean("biometric_unlock_enabled", true)
     }
     LaunchedEffect(Unit) {
         if (!hasPin && credentialReadError == null) showPinDialog = true
@@ -532,22 +545,14 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("2. Biometric unlock", color = Color.White, fontWeight = FontWeight.Bold)
                 Text("When you open a protected app, Android automatically shows its secure fingerprint/biometric prompt first. Your credential fallback remains available below; biometric data stays with Android.", color = Muted, fontSize = 12.sp)
-                val biometricEnabled = settingsPrefs.getBoolean("biometric_unlock_enabled", true)
-                val biometricAvailable = remember {
-                    runCatching {
-                        BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
-                            BiometricManager.BIOMETRIC_SUCCESS
-                    }.getOrDefault(false)
-                }
-                var biometricToggle by remember { mutableStateOf(biometricEnabled && biometricAvailable) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(if (biometricToggle) "Enabled" else "Disabled", color = if (biometricToggle) Mint else Muted)
-                        Text(if (biometricAvailable) "Strong biometric is available on this device." else "Enroll a supported fingerprint/biometric in Android Settings to use this feature.", color = Muted, fontSize = 10.sp)
+                        Text(if (biometricAvailable) "Strong biometric is available on this device." else "Preference saved. Enroll a supported fingerprint/biometric in Android Settings; PIN remains available until then.", color = Muted, fontSize = 10.sp)
                     }
                     Switch(
                         checked = biometricToggle,
-                        enabled = biometricAvailable,
+                        enabled = true,
                         onCheckedChange = { enabled ->
                             val saved = settingsPrefs.edit().putBoolean("biometric_unlock_enabled", enabled).commit()
                             if (saved) biometricToggle = enabled
