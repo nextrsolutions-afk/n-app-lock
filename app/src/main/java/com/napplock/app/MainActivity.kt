@@ -82,6 +82,7 @@ private object AppManagementAuthorization {
     @Volatile private var authorized = false
     fun isAuthorized(): Boolean = authorized
     fun authorize() { authorized = true }
+    fun revoke() { authorized = false }
 }
 
 class MainActivity : ComponentActivity() {
@@ -721,6 +722,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                                 }
                                 savingPin = false
                                 result.onSuccess {
+                                    AppManagementAuthorization.revoke()
                                     hasPin = true
                                     existingCredentialType = selectedType
                                     credentialReadError = null
@@ -776,6 +778,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                         checkingStop = false
                         if (valid) {
                             if (ProtectionService.stop(context)) {
+                                AppManagementAuthorization.revoke()
                                 SecurityHistory.record(context, "Protection stopped by authenticated user")
                                 message = "Protection service stopped after credential confirmation."
                                 serviceRunning = false
