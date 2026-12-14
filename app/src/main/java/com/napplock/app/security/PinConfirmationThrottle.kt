@@ -65,13 +65,12 @@ object PinConfirmationThrottle {
         if (!persisted) -1L else (blockedUntil - nowMillis).coerceAtLeast(0L)
     }
 
-    fun recordSuccess(context: Context) {
-        synchronized(lock) {
-            val currentBoot = bootCount(context)
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().putInt(ATTEMPTS, 0).putLong(BLOCKED_UNTIL, 0L)
-                .putInt(BOOT_COUNT, currentBoot).commit()
-        }
+    fun recordSuccess(context: Context): Boolean = synchronized(lock) {
+        val currentBoot = bootCount(context)
+        if (currentBoot < 0) return@synchronized false
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putInt(ATTEMPTS, 0).putLong(BLOCKED_UNTIL, 0L)
+            .putInt(BOOT_COUNT, currentBoot).commit()
     }
 
     /** Clear control-action throttling only after the user completes secure recovery. */
