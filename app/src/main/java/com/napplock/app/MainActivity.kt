@@ -227,6 +227,7 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
     val context = LocalContext.current
     var apps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var appLoadError by remember { mutableStateOf<String?>(null) }
     var search by remember { mutableStateOf("") }
     var selected by remember {
         mutableStateOf(context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.toSet() ?: emptySet())
@@ -244,10 +245,16 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
     var managementAuthorized by remember { mutableStateOf(AppManagementAuthorization.isAuthorized()) }
     val authScope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
-        apps = withContext(Dispatchers.IO) {
-            InstalledAppRepository(context.packageManager).loadLaunchableApps(context.packageName)
+        try {
+            apps = withContext(Dispatchers.IO) {
+                InstalledAppRepository(context.packageManager).loadLaunchableApps(context.packageName)
+            }
+            appLoadError = null
+        } catch (error: Exception) {
+            appLoadError = error.message ?: "Installed apps could not be loaded. Reopen N APP LOCK and try again."
+        } finally {
+            loading = false
         }
-        loading = false
     }
     val visibleApps = apps.filter { app ->
         app.label.contains(search, ignoreCase = true) &&
@@ -295,7 +302,10 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
         when {
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             visibleApps.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Text(if (selectedList == 0) "No locked apps yet. Select an app from Unlocked Apps." else "No unlocked apps found.", color = Muted)
+                Text(
+                    appLoadError ?: if (selectedList == 0) "No locked apps yet. Select an app from Unlocked Apps." else "No unlocked apps found.",
+                    color = if (appLoadError != null) Color(0xFFFF7777) else Muted
+                )
             }
             else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(visibleApps, key = { it.packageName }) { app ->
@@ -455,7 +465,10 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
-            message = if (ProtectionService.start(context)) {
+            val started = ProtectionService.start(context)
+            serviceRunning = started
+            managedStopStatus = ManagedDeviceProtection.enforceIfDeviceOwner(context)
+            message = if (started) {
                 "Protection service started. Its ongoing notification is enabled."
             } else {
                 "Protection could not start safely. Check Usage Access, overlay permission, saved credential and Android background restrictions."
