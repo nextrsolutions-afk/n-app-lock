@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">N APP LOCK</string>
+    <string name="protection_service_description">Monitors the apps you selected and displays the N APP LOCK screen when they are opened.</string>
     <string name="secured_by_n_app_lock">SECURED BY N APP LOCK</string>
     <string name="app_protected">App protected</string>
     <string name="clear_pattern">Clear pattern</string>
