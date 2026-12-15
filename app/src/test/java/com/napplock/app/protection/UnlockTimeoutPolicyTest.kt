@@ -27,10 +27,27 @@ class UnlockTimeoutPolicyTest {
     }
 
     @Test fun internalBiometricActivityDoesNotCountAsLeavingProtectedApp() {
-        assertTrue(UnlockTimeoutPolicy.shouldPreserveLockForInternalAuth("com.napplock.app", "com.napplock.app", true))
-        assertFalse(UnlockTimeoutPolicy.shouldPreserveLockForInternalAuth("com.napplock.app", "com.napplock.app", false))
-        assertFalse(UnlockTimeoutPolicy.shouldPreserveLockForInternalAuth("com.example.protected", "com.napplock.app", true))
-        assertFalse(UnlockTimeoutPolicy.shouldPreserveLockForInternalAuth(null, "com.napplock.app", true))
+        assertTrue(UnlockTimeoutPolicy.shouldPreserveLockForInternalAuth(
+            "com.napplock.app", "com.napplock.app", true, false, 0L, 1_000L
+        ))
+        assertFalse(UnlockTimeoutPolicy.shouldPreserveLockForInternalAuth(
+            "com.napplock.app", "com.napplock.app", false, false, 0L, 1_000L
+        ))
+        assertFalse(UnlockTimeoutPolicy.shouldPreserveLockForInternalAuth(
+            "com.example.protected", "com.napplock.app", true, true, 5_000L, 1_000L
+        ))
+        assertFalse(UnlockTimeoutPolicy.shouldPreserveLockForInternalAuth(
+            null, "com.napplock.app", true, true, 5_000L, 1_000L
+        ))
+    }
+
+    @Test fun successfulBiometricTransitionPreservesUnlockAfterOverlayIsRemoved() {
+        assertTrue(UnlockTimeoutPolicy.shouldPreserveLockForInternalAuth(
+            "com.napplock.app", "com.napplock.app", false, true, 10_000L, 9_999L
+        ))
+        assertFalse(UnlockTimeoutPolicy.shouldPreserveLockForInternalAuth(
+            "com.napplock.app", "com.napplock.app", false, true, 10_000L, 10_000L
+        ))
     }
 
     @Test fun deadlineSaturatesInsteadOfOverflowing() {
