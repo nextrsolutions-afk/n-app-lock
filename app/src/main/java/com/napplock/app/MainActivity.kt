@@ -57,6 +57,8 @@ import com.napplock.app.apps.InstalledApp
 import com.napplock.app.apps.InstalledAppRepository
 import com.napplock.app.apps.UsageAccess
 import com.napplock.app.protection.ProtectionService
+import com.napplock.app.protection.ManagedDeviceProtection
+import com.napplock.app.protection.ManagedStopStatus
 import com.napplock.app.security.AndroidKeystoreVault
 import com.napplock.app.security.CredentialStore
 import com.napplock.app.security.CredentialType
@@ -465,6 +467,9 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var selectedCount by remember { mutableIntStateOf(context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0) }
     var serviceRunning by remember { mutableStateOf(false) }
+    var managedStopStatus by remember {
+        mutableStateOf(ManagedStopStatus(false, "Checking managed-device policy"))
+    }
     var bootRecoveryNeedsAttention by remember {
         mutableStateOf(settingsPrefs.getBoolean("boot_recovery_needs_attention", false))
     }
@@ -478,6 +483,7 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         selectedCount = context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0
         historyEntries = SecurityHistory.recent(context, 8)
         bootRecoveryNeedsAttention = settingsPrefs.getBoolean("boot_recovery_needs_attention", false)
+        managedStopStatus = ManagedDeviceProtection.enforceIfDeviceOwner(context)
         val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
         serviceRunning = activityManager.getRunningServices(100).orEmpty().any { it.service.className == ProtectionService::class.java.name }
     }
@@ -511,6 +517,14 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                 HealthLine("Overlay permission", if (overlayGranted) "Granted" else "Required", overlayGranted)
                 HealthLine("Protection notification", if (notificationsGranted) "Enabled" else "Permission required", notificationsGranted)
                 HealthLine("Protection service", if (serviceRunning) "Running" else "Not running", serviceRunning)
+                HealthLine("Android Active apps Stop", managedStopStatus.message, managedStopStatus.protected)
+                if (!managedStopStatus.protected) {
+                    Text(
+                        "On a normal personal Android install, N APP LOCK cannot hide or block the system Stop button. Blocking it requires Device Owner managed-device enrollment, normally provisioned on a fresh or reset device.",
+                        color = Muted,
+                        fontSize = 11.sp
+                    )
+                }
                 if (bootRecoveryNeedsAttention) {
                     Text("Reboot recovery needs attention. Open N APP LOCK and re-enable protection after checking Usage Access and overlay permission.", color = Color(0xFFFFC36B), fontSize = 12.sp)
                 }
