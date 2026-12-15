@@ -269,8 +269,9 @@ Before publishing a production release:
 |---|---|---|
 | Android app blocking | Best-effort Usage Access + foreground service + overlay | Never advertise guaranteed interception on every device |
 | Android app inventory | Launcher-visible apps only | Do not say every installed package is listed |
+| Android Active apps / Task Manager Stop | Android 13+ can stop the entire app process without a callback; normal consumer apps cannot hide or block this control | Detect/recover when the user next opens N APP LOCK; clearly disclose the temporary protection gap |
 | Android force-stop / uninstall | Ordinary app cannot reliably prevent OS Settings actions | Do not promise anti-uninstall |
-| Device Owner | Not configured; separate managed-device provisioning | Do not silently activate or imply it is enabled |
+| Managed-device stop prevention | Optional Device Owner policy support via DevicePolicyManager; requires enterprise provisioning on a fresh/reset device | Never imply normal personal installs have this policy; do not activate it without explicit managed-device setup |
 | iOS blocking | Family Controls / ManagedSettings shields | Do not claim arbitrary launch interception |
 | iOS credential parity | Not complete | Label as incomplete until implemented and tested |
 | Schedules | Not implemented as a complete cross-platform feature | Design per-platform using supported APIs |
@@ -278,6 +279,12 @@ Before publishing a production release:
 | Private Vault | Not implemented | Separate feature, encrypted storage and explicit import/export required |
 | Cloud/backend | None | Keep local-first unless a product requirement is approved |
 | Physical-device QA | Not evidenced by CI | Must be completed before release claims |
+
+### Android Active apps Stop behavior
+
+Android 13 and later expose foreground-service apps in the system Task Manager. Pressing Stop terminates the entire app process, removes its task and notification, and sends no callback. N APP LOCK therefore cannot guarantee uninterrupted protection on a normal personal install. When the user next opens N APP LOCK, the app checks whether protection was previously enabled and attempts to restart the foreground monitor.
+
+An optional managed-device path is implemented using `DevicePolicyManager.setUserControlDisabledPackages`. It is applied only when Android confirms that N APP LOCK is already provisioned as Device Owner. This policy can disable user force-stop controls, but Device Owner provisioning is an enterprise/device-setup operation, not a normal runtime permission or a switch that a consumer app can grant itself. Physical provisioning and Task Manager verification are mandatory before claiming it works on a device.
 
 ## 8. Development roadmap and priorities
 
