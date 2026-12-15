@@ -42,6 +42,11 @@ This checklist is the manual release-verification companion to GitHub Actions. C
 - [ ] Corrupt/unavailable vault or failed persistence blocks unsafe state changes and does not show false success.
 
 ### Android resilience / OEM checks
+- [ ] Android 13+ Active apps Task Manager Stop removes the app process and foreground-service notification as expected on a normal personal install.
+- [ ] After Task Manager Stop, manually launch N APP LOCK and verify the previously enabled protection service is restarted and health status updates.
+- [ ] Verify a normal personal install still shows the system Stop action; N APP LOCK must not claim it can hide or block it.
+- [ ] On a separately provisioned Device Owner test device, verify `setUserControlDisabledPackages` is applied and the system no longer offers user force-stop for N APP LOCK.
+- [ ] If Device Owner policy application fails or is revoked, report the limitation and do not claim Stop protection.
 - [ ] App behavior after force-stop is documented as an OS limitation; do not claim force-stop prevention.
 - [ ] App behavior after uninstall/data clear is documented; do not claim uninstall prevention.
 - [ ] Battery optimization / background restrictions / low-memory behavior is checked.
