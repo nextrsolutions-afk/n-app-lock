@@ -2,6 +2,25 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+// Android requires the same applicationId and signing certificate for an in-place
+// update. Keep the signing key outside the repository and provide it through CI secrets.
+val releaseKeystorePath = providers.environmentVariable("ANDROID_RELEASE_KEYSTORE_PATH").orNull
+val releaseKeystorePassword = providers.environmentVariable("ANDROID_RELEASE_KEYSTORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("ANDROID_RELEASE_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("ANDROID_RELEASE_KEY_PASSWORD").orNull
+val hasReleaseSigning = !releaseKeystorePath.isNullOrBlank() &&
+    !releaseKeystorePassword.isNullOrBlank() &&
+    !releaseKeyAlias.isNullOrBlank() &&
+    !releaseKeyPassword.isNullOrBlank()
+
+val ciRunNumber = providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.toIntOrNull()
+val configuredVersionCode = providers.gradleProperty("APP_VERSION_CODE").orNull?.toIntOrNull()
+val resolvedVersionCode = configuredVersionCode ?: ciRunNumber?.plus(1) ?: 1
+require(resolvedVersionCode > 0) { "APP_VERSION_CODE must be a positive integer." }
+val resolvedVersionName = providers.gradleProperty("APP_VERSION_NAME").orNull
+    ?: "0.1.$resolvedVersionCode"
+
 android {
     namespace = "com.napplock.app"
     compileSdk {
@@ -13,8 +32,8 @@ android {
         applicationId = "com.napplock.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = resolvedVersionCode
+        versionName = resolvedVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures {
@@ -25,8 +44,24 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("stableRelease") {
+                storeFile = file(requireNotNull(releaseKeystorePath))
+                storePassword = requireNotNull(releaseKeystorePassword)
+                keyAlias = requireNotNull(releaseKeyAlias)
+                keyPassword = requireNotNull(releaseKeyPassword)
+            }
+        }
+    }
     buildTypes {
+        getByName("debug") {
+            // When configured, debug and release artifacts share the stable signer,
+            // so switching artifact variants does not cause INSTALL_FAILED_UPDATE_INCOMPATIBLE.
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("stableRelease")
+        }
         getByName("release") {
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("stableRelease")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
