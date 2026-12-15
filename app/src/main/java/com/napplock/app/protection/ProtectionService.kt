@@ -187,22 +187,30 @@ class ProtectionService : Service() {
         super.onCreate()
         probe = ForegroundAppProbe(this)
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        failedAttempts = securityPrefs.getInt("failed_attempts", 0).coerceIn(0, 100)
+        val storedAttempts = securityPrefs.getInt("failed_attempts", 0)
+        val storedDeadline = securityPrefs.getLong("blocked_until_elapsed", 0L)
+        val savedBootCount = securityPrefs.getInt("lockout_boot_count", -2)
+        val storedStateValid = LockoutStatePolicy.isValid(storedAttempts, storedDeadline, savedBootCount)
+        failedAttempts = if (storedStateValid) storedAttempts else 0
         lockoutBootCount = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
-        blockedUntil = LockoutClockPolicy.restoreDeadline(
-            failedAttempts = failedAttempts,
-            savedBootCount = securityPrefs.getInt("lockout_boot_count", -2),
-            currentBootCount = lockoutBootCount,
-            savedDeadlineElapsed = securityPrefs.getLong("blocked_until_elapsed", 0L).coerceAtLeast(0L),
-            nowElapsed = SystemClock.elapsedRealtime()
-        )
+        blockedUntil = if (storedStateValid && lockoutBootCount >= 0) {
+            LockoutClockPolicy.restoreDeadline(
+                failedAttempts = failedAttempts,
+                savedBootCount = savedBootCount,
+                currentBootCount = lockoutBootCount,
+                savedDeadlineElapsed = storedDeadline,
+                nowElapsed = SystemClock.elapsedRealtime()
+            )
+        } else {
+            0L
+        }
         // Persist the new boot identity and rebased deadline before accepting attempts.
-        val lockoutStatePersisted = securityPrefs.edit()
+        val lockoutStatePersisted = storedStateValid && securityPrefs.edit()
             .putInt("lockout_boot_count", lockoutBootCount)
             .putLong("blocked_until_elapsed", blockedUntil)
             .commit()
-        // Fail closed if reboot identity or the restored lockout cannot be durably established.
-        lockoutStateAvailable = lockoutBootCount >= 0 && lockoutStatePersisted
+        // Corrupt counters, unavailable boot identity, or a failed write must fail closed.
+        lockoutStateAvailable = storedStateValid && lockoutBootCount >= 0 && lockoutStatePersisted
         startForeground(NOTIFICATION_ID, buildNotification())
 
         // Register exactly once and include unlock-after-keyguard so a fresh
@@ -225,10 +233,20 @@ class ProtectionService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_RESET_ATTEMPTS -> {
-                failedAttempts = 0
-                blockedUntil = 0L
-                val persisted = securityPrefs.edit().putInt("failed_attempts", 0).putLong("blocked_until_elapsed", 0L).putInt("lockout_boot_count", lockoutBootCount).commit()
-                if (!persisted) lockoutStateAvailable = false
+                val currentBoot = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
+                val persisted = currentBoot >= 0 && securityPrefs.edit()
+                    .putInt("failed_attempts", 0)
+                    .putLong("blocked_until_elapsed", 0L)
+                    .putInt("lockout_boot_count", currentBoot)
+                    .commit()
+                if (persisted) {
+                    failedAttempts = 0
+                    blockedUntil = 0L
+                    lockoutBootCount = currentBoot
+                    lockoutStateAvailable = true
+                } else {
+                    lockoutStateAvailable = false
+                }
             }
             ACTION_BIOMETRIC_UNLOCK -> {
                 val target = intent?.getStringExtra(EXTRA_TARGET_PACKAGE)
@@ -634,15 +652,27 @@ class ProtectionService : Service() {
         }
 
         fun resetAttempts(context: Context): Boolean {
-            // Recovery can be launched while the foreground service is stopped.
-            // Persist the reset directly instead of starting a background service
-            // from an Activity, which Android 8+ may reject.
-            return context.getSharedPreferences("n_app_lock_attempts", Context.MODE_PRIVATE)
+            // Recovery runs from a visible, system-authenticated activity. Persist first,
+            // then refresh the in-memory counter if the foreground monitor is already alive.
+            val currentBoot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+            if (currentBoot < 0) return false
+            val saved = context.getSharedPreferences("n_app_lock_attempts", Context.MODE_PRIVATE)
                 .edit()
                 .putInt("failed_attempts", 0)
                 .putLong("blocked_until_elapsed", 0L)
-                .putInt("lockout_boot_count", Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1))
+                .putInt("lockout_boot_count", currentBoot)
                 .commit()
+            if (!saved) return false
+            val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            val running = manager.getRunningServices(100).orEmpty()
+                .any { it.service.className == ProtectionService::class.java.name }
+            if (running) {
+                return runCatching {
+                    context.startService(Intent(context, ProtectionService::class.java).setAction(ACTION_RESET_ATTEMPTS))
+                    true
+                }.getOrDefault(false)
+            }
+            return true
         }
     }
 }
