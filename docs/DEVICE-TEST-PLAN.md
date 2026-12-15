@@ -21,6 +21,15 @@ This checklist is the manual release-verification companion to GitHub Actions. C
 - [ ] Credential setup accepts valid PIN, pattern, and password; rejects invalid lengths/formats.
 - [ ] Closing/reopening the app preserves credential state without exposing raw credentials.
 
+### APK upgrade and data retention
+- [ ] Install a signed baseline APK, complete credential setup, enable at least one protected app, and change a non-secret preference.
+- [ ] Install a later APK signed with the exact same release keystore using Android's normal Update flow (do not uninstall first).
+- [ ] Confirm Android reports an update rather than a signature conflict or “App not installed”.
+- [ ] Confirm the credential still verifies, the protected-app list and preferences remain intact, and protection can resume.
+- [ ] Confirm the new APK has the same application ID and signer certificate and a strictly higher versionCode.
+- [ ] Confirm the release signing keystore is backed up securely and never stored in the repository.
+- [ ] Confirm uninstall/data-clear is treated as destructive and is not part of the update procedure.
+
 ### Protection lifecycle
 - [ ] Usage Access and overlay access are requested only through clear user-facing explanations.
 - [ ] Protection cannot start when required permissions, selected apps, or credential state are missing.
