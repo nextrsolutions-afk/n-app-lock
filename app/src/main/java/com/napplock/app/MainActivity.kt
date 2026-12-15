@@ -485,6 +485,10 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     var biometricPreferenceMessage by remember { mutableStateOf<String?>(null) }
     var unlockTimeout by remember { mutableIntStateOf(settingsPrefs.getInt("unlock_timeout_seconds", 0)) }
     var timeoutPreferenceMessage by remember { mutableStateOf<String?>(null) }
+    var serviceRunning by remember { mutableStateOf(false) }
+    var managedStopStatus by remember {
+        mutableStateOf(ManagedStopStatus(false, "Checking managed-device policy"))
+    }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -503,10 +507,6 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     }
     val scope = rememberCoroutineScope()
     var selectedCount by remember { mutableIntStateOf(context.getSharedPreferences(PREFS, 0).getStringSet(PROTECTED_APPS, emptySet())?.size ?: 0) }
-    var serviceRunning by remember { mutableStateOf(false) }
-    var managedStopStatus by remember {
-        mutableStateOf(ManagedStopStatus(false, "Checking managed-device policy"))
-    }
     var bootRecoveryNeedsAttention by remember {
         mutableStateOf(settingsPrefs.getBoolean("boot_recovery_needs_attention", false))
     }
