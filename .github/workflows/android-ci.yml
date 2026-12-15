@@ -74,10 +74,32 @@ jobs:
             app/build/reports/lint-results-release.html
             app/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt
           if-no-files-found: warn
-      - name: Upload debug APK
+      - name: Verify stable APK signatures and version metadata
+        if: steps.signing.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          DEBUG_APK="$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)"
+          RELEASE_APK="$(find app/build/outputs/apk/release -name '*.apk' -print -quit)"
+          test -n "$DEBUG_APK" && test -n "$RELEASE_APK"
+          apksigner verify --verbose "$DEBUG_APK"
+          apksigner verify --verbose "$RELEASE_APK"
+          DEBUG_CERT="$(apksigner verify --print-certs "$DEBUG_APK" | grep 'Signer #1 certificate SHA-256 digest' | head -n1)"
+          RELEASE_CERT="$(apksigner verify --print-certs "$RELEASE_APK" | grep 'Signer #1 certificate SHA-256 digest' | head -n1)"
+          test "$DEBUG_CERT" = "$RELEASE_CERT"
+          echo "$DEBUG_CERT"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$RELEASE_APK" | grep -E "^package:|^application-label:"
+      - name: Upload unsigned debug APK (diagnostics only)
+        if: steps.signing.outputs.ready != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: n-app-lock-android-debug
+          name: n-app-lock-android-debug-unsigned
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+      - name: Upload update-ready signed debug APK
+        if: steps.signing.outputs.ready == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: n-app-lock-android-debug-signed
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
       - name: Upload unsigned minified release APK (diagnostics only)
