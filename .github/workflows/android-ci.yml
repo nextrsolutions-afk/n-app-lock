@@ -36,7 +36,31 @@ jobs:
           sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0" "system-images;android-35;google_apis;x86_64"
       - name: Set up Gradle caching
         uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+      - name: Prepare stable Android signing key (if configured)
+        id: signing
+        env:
+          ANDROID_SIGNING_KEYSTORE_BASE64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
+          ANDROID_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "${ANDROID_SIGNING_KEYSTORE_BASE64:-}" ] &&
+             [ -n "${ANDROID_RELEASE_KEYSTORE_PASSWORD:-}" ] &&
+             [ -n "${ANDROID_RELEASE_KEY_ALIAS:-}" ] &&
+             [ -n "${ANDROID_RELEASE_KEY_PASSWORD:-}" ]; then
+            echo "$ANDROID_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/n-app-lock-release.jks"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Stable APK signing is not configured. APKs from this run are not safe as update packages for an already installed build."
+          fi
       - name: Build APKs, lint and JVM tests
+        env:
+          ANDROID_RELEASE_KEYSTORE_PATH: ${{ steps.signing.outputs.ready == 'true' && format('{0}/n-app-lock-release.jks', runner.temp) || '' }}
+          ANDROID_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
         run: |
           set -euxo pipefail
           ./gradlew --version
@@ -56,10 +80,18 @@ jobs:
           name: n-app-lock-android-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-      - name: Upload minified release APK
+      - name: Upload unsigned minified release APK (diagnostics only)
+        if: steps.signing.outputs.ready != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: n-app-lock-android-release-minified
+          name: n-app-lock-android-release-unsigned
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+      - name: Upload update-ready signed release APK
+        if: steps.signing.outputs.ready == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: n-app-lock-android-release-signed
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
       - name: Start Android emulator for security instrumentation tests
