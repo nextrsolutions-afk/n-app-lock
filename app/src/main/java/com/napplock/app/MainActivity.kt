@@ -106,8 +106,39 @@ private fun NAppLockTheme(content: @Composable () -> Unit) {
 
 @Composable
 private fun NAppLockRoot() {
+    val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) }
     var showSettings by remember { mutableStateOf(false) }
+    var recoveryNotice by remember { mutableStateOf<String?>(null) }
+
+    // Android 13+ lets the user stop the whole app from Active apps. The OS
+    // sends no callback, so recover only when the user next opens N APP LOCK.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        val prefs = context.getSharedPreferences(PREFS, 0)
+        if (prefs.getBoolean("protection_enabled", false)) {
+            val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
+            val running = activityManager.getRunningServices(100).orEmpty()
+                .any { it.service.className == ProtectionService::class.java.name }
+            if (!running) {
+                val stoppedFromActiveApps = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    runCatching {
+                        activityManager.getHistoricalProcessExitReasons(context.packageName, 0, 5)
+                            .firstOrNull()?.reason == android.app.ApplicationExitInfo.REASON_USER_REQUESTED
+                    }.getOrDefault(false)
+                } else false
+                val restarted = ProtectionService.start(context)
+                recoveryNotice = when {
+                    restarted && stoppedFromActiveApps ->
+                        "Android stopped N APP LOCK from Active apps. Android does not let ordinary apps disable that system Stop control. Protection has now been restarted."
+                    restarted ->
+                        "Protection service was not running when N APP LOCK reopened. Protection has now been restarted."
+                    else ->
+                        "Protection is still enabled in your settings, but Android did not allow it to restart. Check Usage Access, overlay permission, notifications and battery restrictions in Settings."
+                }
+            }
+        }
+    }
+
     Scaffold(
         containerColor = Ink,
         bottomBar = {
@@ -122,6 +153,16 @@ private fun NAppLockRoot() {
             showSettings -> SettingsScreen(Modifier.padding(padding), onBack = { showSettings = false })
             else -> AppsScreen(Modifier.padding(padding), onOpenSettings = { showSettings = true })
         }
+    }
+    recoveryNotice?.let { notice ->
+        AlertDialog(
+            onDismissRequest = { recoveryNotice = null },
+            title = { Text("Protection status") },
+            text = { Text(notice) },
+            confirmButton = {
+                TextButton(onClick = { recoveryNotice = null }) { Text("OK") }
+            }
+        )
     }
 }
 
