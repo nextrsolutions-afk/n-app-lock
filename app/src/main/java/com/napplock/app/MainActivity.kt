@@ -237,6 +237,8 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
     var menuExpanded by remember { mutableStateOf(false) }
     var showChangeAuth by remember { mutableStateOf(false) }
     var authPin by remember { mutableStateOf("") }
+    var authPattern by remember { mutableStateOf<List<String>>(emptyList()) }
+    var authCredentialType by remember { mutableStateOf<CredentialType?>(null) }
     var authError by remember { mutableStateOf<String?>(null) }
     var listSaveMessage by remember { mutableStateOf<String?>(null) }
     var pendingPackage by remember { mutableStateOf<String?>(null) }
@@ -343,7 +345,14 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
                                     pendingPackage = app.packageName
                                     pendingEnabled = enabled
                                     authPin = ""
+                                    authPattern = emptyList()
                                     authError = null
+                                    authCredentialType = runCatching {
+                                        CredentialStore(AndroidKeystoreVault(context)).currentType()
+                                    }.getOrElse {
+                                        authError = it.message ?: "Saved credential type could not be read."
+                                        null
+                                    }
                                     showChangeAuth = true
                                 }
                             })
@@ -354,35 +363,56 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
         }
     }
     if (showChangeAuth) {
+        val credentialReady = authCredentialType != null
+        val candidateCredential = when (authCredentialType) {
+            CredentialType.PATTERN -> authPattern.joinToString("-")
+            else -> authPin
+        }
         AlertDialog(
-            onDismissRequest = { if (!checkingAuth) showChangeAuth = false },
+            onDismissRequest = { if (!checkingAuth) { showChangeAuth = false; authPin = ""; authPattern = emptyList() } },
             title = { Text("Confirm security change") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Enter your N APP LOCK credential to change the protected-app list.")
-                    OutlinedTextField(
-                        value = authPin,
-                        onValueChange = { authPin = it.take(64) },
-                        label = { Text("App credential (PIN, pattern like 1-5-9-6, or password)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true
-                    )
+                    Text("Enter your saved " + (authCredentialType?.label ?: "credential") + " to change the protected-app list.")
+                    when (authCredentialType) {
+                        CredentialType.PATTERN -> PatternEntry(
+                            label = "Draw the same pattern you set as your app lock",
+                            selected = authPattern,
+                            onSelected = { authPattern = it; authError = null }
+                        )
+                        CredentialType.PIN -> OutlinedTextField(
+                            value = authPin,
+                            onValueChange = { authPin = it.filter { ch -> ch in '0'..'9' }.take(6) },
+                            label = { Text("Enter your saved PIN") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            visualTransformation = PasswordVisualTransformation(),
+                            singleLine = true
+                        )
+                        CredentialType.PASSWORD -> OutlinedTextField(
+                            value = authPin,
+                            onValueChange = { authPin = it.take(64) },
+                            label = { Text("Enter your saved password") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            visualTransformation = PasswordVisualTransformation(),
+                            singleLine = true
+                        )
+                        null -> Text("The saved credential type is unavailable. No app-list changes can be made until secure credential recovery is completed.", color = Color(0xFFFF7777))
+                    }
                     authError?.let { Text(it, color = Color(0xFFFF7777)) }
                 }
             },
             confirmButton = {
-                TextButton(enabled = !checkingAuth && authPin.isNotBlank(), onClick = {
+                TextButton(enabled = !checkingAuth && credentialReady &&
+                    (if (authCredentialType == CredentialType.PATTERN) authPattern.size >= 4 else authPin.isNotBlank()),
+                    onClick = {
                     checkingAuth = true
-                    val candidate = authPin
+                    val candidate = candidateCredential
                     authScope.launch {
                         val (valid, remaining) = withContext(Dispatchers.IO) {
                             val wait = PinConfirmationThrottle.remainingLockoutMillis(context)
                             if (wait != 0L) false to wait
                             else {
-                                val accepted = runCatching {
-                                    CredentialStore(AndroidKeystoreVault(context)).verify(candidate)
-                                }.getOrDefault(false)
+                                val accepted = runCatching { CredentialStore(AndroidKeystoreVault(context)).verify(candidate) }.getOrDefault(false)
                                 val reset = if (accepted) PinConfirmationThrottle.recordSuccess(context) else false
                                 val remaining = if (!accepted) PinConfirmationThrottle.recordFailure(context) else if (reset) 0L else -1L
                                 (accepted && reset) to remaining
@@ -395,35 +425,27 @@ private fun AppsScreen(modifier: Modifier = Modifier, onOpenSettings: () -> Unit
                             val pkg = pendingPackage
                             if (pkg != null) {
                                 val updated = if (pendingEnabled) selected + pkg else selected - pkg
-                                val saved = context.getSharedPreferences(PREFS, 0).edit()
-                                    .putStringSet(PROTECTED_APPS, updated.toSet()).commit()
+                                val saved = context.getSharedPreferences(PREFS, 0).edit().putStringSet(PROTECTED_APPS, updated.toSet()).commit()
                                 if (saved) {
                                     selected = updated
                                     listSaveMessage = "Saved. Your master credential remains authorized for the rest of this app session."
                                     SecurityHistory.record(context, "Protected-app list changed", pkg)
                                     showChangeAuth = false
-                                    authPin = ""
-                                } else {
-                                    authError = "The app list could not be saved. No app selection was changed. Try again."
-                                }
-                            } else {
-                                showChangeAuth = false
-                                authPin = ""
-                            }
+                                    authPin = ""; authPattern = emptyList()
+                                } else { authError = "The app list could not be saved. No app selection was changed. Try again." }
+                            } else { showChangeAuth = false; authPin = ""; authPattern = emptyList() }
                         } else {
-                            authPin = ""
+                            authPin = ""; authPattern = emptyList()
                             authError = when {
                                 remaining < 0L -> "Security lockout state could not be saved. No security settings were changed."
-                                remaining > 0L -> "Too many attempts. Try again in ${(remaining / 60_000L).coerceAtLeast(1)} minute(s)."
-                                else -> "Incorrect credential. No security settings were changed."
+                                remaining > 0L -> "Too many attempts. Try again in " + (remaining / 60_000L).coerceAtLeast(1) + " minute(s)."
+                                else -> "Incorrect " + (authCredentialType?.label?.lowercase() ?: "credential") + ". No security settings were changed."
                             }
                         }
                     }
                 }) { Text(if (checkingAuth) "Checking…" else "Confirm") }
             },
-            dismissButton = {
-                TextButton(onClick = { showChangeAuth = false; authPin = "" }) { Text("Cancel") }
-            }
+            dismissButton = { TextButton(enabled = !checkingAuth, onClick = { showChangeAuth = false; authPin = ""; authPattern = emptyList() }) { Text("Cancel") } }
         )
     }
 }
