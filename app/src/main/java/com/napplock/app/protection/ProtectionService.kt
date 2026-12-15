@@ -557,7 +557,6 @@ class ProtectionService : Service() {
                             pendingInternalAuthUntil = 0L
                             error.text = getString(com.napplock.app.R.string.automatic_biometric_prompt_blocked)
                         }
-                        .onFailure { error.text = getString(com.napplock.app.R.string.automatic_biometric_prompt_blocked) }
                 }
             }
             .onFailure {
