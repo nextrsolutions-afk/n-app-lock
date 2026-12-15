@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.provider.Settings
 import com.napplock.app.protection.LockoutClockPolicy
+import com.napplock.app.protection.LockoutStatePolicy
 import com.napplock.app.protection.PinLockoutPolicy
 
 /**
