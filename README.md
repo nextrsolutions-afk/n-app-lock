@@ -71,6 +71,33 @@ The Android workflow uploads debug and minified release APKs as separate CI arti
 
 Physical-device testing has been reported by the project owner. Continue recording the exact device model, Android/iOS version, app build commit, test scenario and result for each manual verification. Do not mark a device-specific issue resolved without reproducing the fix on the affected device.
 
+## Android APK updates and permanent signing
+
+Android updates must keep the exact same application ID (`com.napplock.app`) and signing certificate, and every later APK must have a higher `versionCode`. The Gradle build now derives a monotonically increasing CI version code from the Android CI workflow run number (or accepts `-PAPP_VERSION_CODE=<number>` for controlled builds). The version name follows that version code unless explicitly overridden.
+
+**Never uninstall N APP LOCK to install an update.** Install the newer signed APK over the existing app using Android's package installer. An in-place update preserves app-private SharedPreferences, the encrypted credential vault, the Android Keystore key, protected-app selections and settings. Uninstalling or clearing app data removes those records; reinstalling cannot restore them because cloud backup is intentionally disabled.
+
+### One-time release signing setup (required before distributing update APKs)
+
+The signing private key must be created once and kept permanently. It must never be committed to this public repository or shared in chat. If the key is lost or replaced, Android will reject future APKs as updates to installations signed with the old key.
+
+1. On a trusted PC with JDK installed, create the keystore once:
+   ```powershell
+   keytool -genkeypair -v -keystore n-app-lock-release.jks -alias n-app-lock -keyalg RSA -keysize 4096 -validity 10000
+   ```
+   Keep the file and passwords in a secure offline backup. Do not regenerate it for later builds.
+2. In GitHub repository Settings → Secrets and variables → Actions, create these repository secrets:
+   - `ANDROID_SIGNING_KEYSTORE_BASE64`: the keystore file encoded as one-line Base64. In PowerShell:
+     ```powershell
+     [Convert]::ToBase64String([IO.File]::ReadAllBytes(".\\n-app-lock-release.jks"))
+     ```
+   - `ANDROID_RELEASE_KEYSTORE_PASSWORD`: the keystore password.
+   - `ANDROID_RELEASE_KEY_ALIAS`: `n-app-lock` (or the exact alias chosen).
+   - `ANDROID_RELEASE_KEY_PASSWORD`: the key password.
+3. Run Android CI again. It will sign both debug and minified release APKs with this same key and upload the release as `n-app-lock-android-release-signed`. If secrets are absent, CI deliberately labels the release artifact unsigned/diagnostic-only and warns that it is not suitable for updating an installed copy.
+
+For each update, download the **signed release** artifact from the latest successful Android CI run and install it directly over the existing app. Check the workflow's reported version code and signature before distributing. Do not use unsigned diagnostic APKs for device upgrades. The repository cannot create or recover the owner's private signing key through CI; the one-time key setup is an owner-controlled security step.
+
 ## Samsung Secure Folder installation note
 
 Samsung Secure Folder is a separate Android user/profile space. An app installed from inside Secure Folder can appear only inside that protected profile and remain separate from the normal phone profile, even when the package name is identical. To install N APP LOCK in the normal profile, leave Secure Folder, download the APK using the normal phone browser or My Files app, then open the APK from the normal profile's Downloads folder and approve installation. If Android reports that the package is already installed for another user/profile, check the Secure Folder app list and install/enable the normal-profile copy from the normal profile. Do not disable Android security protections to force installation.
