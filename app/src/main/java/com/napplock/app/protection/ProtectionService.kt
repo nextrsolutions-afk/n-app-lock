@@ -51,6 +51,8 @@ class ProtectionService : Service() {
     private var lockedPackage: String? = null
     private var unlockedPackage: String? = null
     private var unlockedUntil = 0L
+    private var pendingInternalAuthTarget: String? = null
+    private var pendingInternalAuthUntil = 0L
     private var lastProbePackage: String? = null
     private val securityPrefs by lazy { getSharedPreferences("n_app_lock_attempts", MODE_PRIVATE) }
     private var failedAttempts = 0
@@ -108,10 +110,30 @@ class ProtectionService : Service() {
                             handler.postDelayed(this, POLL_MS)
                             return@post
                         }
-                        if (UnlockTimeoutPolicy.shouldPreserveLockForInternalAuth(current, packageName, lockView != null)) {
-                            // BiometricUnlockActivity runs inside N APP LOCK. Do not treat this
-                            // brief foreground transition as leaving the protected app: preserve
-                            // lockedPackage and the overlay until the biometric callback is handled.
+                        val pendingAuthTarget = pendingInternalAuthTarget
+                        if (pendingAuthTarget != null && current == pendingAuthTarget) {
+                            // The target app has resumed after our biometric activity. Keep its
+                            // successful unlock state; this is not an app-exit transition.
+                            pendingInternalAuthTarget = null
+                            pendingInternalAuthUntil = 0L
+                        } else if (pendingAuthTarget != null &&
+                            (current == null || current != packageName ||
+                                SystemClock.elapsedRealtime() >= pendingInternalAuthUntil)
+                        ) {
+                            pendingInternalAuthTarget = null
+                            pendingInternalAuthUntil = 0L
+                        }
+                        if (UnlockTimeoutPolicy.shouldPreserveLockForInternalAuth(
+                                current,
+                                packageName,
+                                lockView != null,
+                                pendingInternalAuthTarget != null,
+                                pendingInternalAuthUntil,
+                                SystemClock.elapsedRealtime()
+                            )
+                        ) {
+                            // BiometricUnlockActivity runs inside N APP LOCK. Preserve the target
+                            // state even after the overlay has been removed on successful auth.
                             handler.postDelayed(this, POLL_MS)
                             return@post
                         }
@@ -213,7 +235,9 @@ class ProtectionService : Service() {
                     val timeoutSeconds = getSharedPreferences(PREFS, MODE_PRIVATE)
                         .getInt("unlock_timeout_seconds", 0).coerceIn(0, 3600)
                     unlockedUntil = UnlockTimeoutPolicy.deadline(SystemClock.elapsedRealtime(), timeoutSeconds)
-                    removeLock()
+                    // Keep lockedPackage until the protected app is observed again. The
+                    // biometric activity briefly becomes the foreground package.
+                    removeLock(clearTarget = false)
                 }
             }
         }
@@ -419,7 +443,7 @@ class ProtectionService : Service() {
                             val timeoutSeconds = getSharedPreferences(PREFS, MODE_PRIVATE)
                                 .getInt("unlock_timeout_seconds", 0).coerceIn(0, 3600)
                             unlockedUntil = UnlockTimeoutPolicy.deadline(SystemClock.elapsedRealtime(), timeoutSeconds)
-                            removeLock()
+                            removeLock(clearTarget = false)
                         } else {
                             SecurityHistory.record(this@ProtectionService, "Incorrect credential", target)
                             failedAttempts = (failedAttempts + 1).coerceAtMost(100)
@@ -520,7 +544,14 @@ class ProtectionService : Service() {
                     val authIntent = Intent(this@ProtectionService, com.napplock.app.BiometricUnlockActivity::class.java)
                         .putExtra(EXTRA_TARGET_PACKAGE, target)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                    pendingInternalAuthTarget = target
+                    pendingInternalAuthUntil = SystemClock.elapsedRealtime() + 60_000L
                     runCatching { startActivity(authIntent) }
+                        .onFailure {
+                            pendingInternalAuthTarget = null
+                            pendingInternalAuthUntil = 0L
+                            error.text = getString(com.napplock.app.R.string.automatic_biometric_prompt_blocked)
+                        }
                         .onFailure { error.text = getString(com.napplock.app.R.string.automatic_biometric_prompt_blocked) }
                 }
             }
@@ -534,10 +565,10 @@ class ProtectionService : Service() {
         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
     ).apply { bottomMargin = 18 }
 
-    private fun removeLock() {
+    private fun removeLock(clearTarget: Boolean = true) {
         lockView?.let { view -> runCatching { windowManager.removeView(view) } }
         lockView = null
-        lockedPackage = null
+        if (clearTarget) lockedPackage = null
     }
 
     companion object {
