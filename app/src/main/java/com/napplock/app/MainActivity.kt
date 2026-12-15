@@ -460,7 +460,9 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     val settingsPrefs = remember { context.getSharedPreferences(PREFS, 0) }
     var biometricAvailable by remember { mutableStateOf(runCatching { BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS }.getOrDefault(false)) }
     var biometricToggle by remember { mutableStateOf(settingsPrefs.getBoolean("biometric_unlock_enabled", true)) }
+    var biometricPreferenceMessage by remember { mutableStateOf<String?>(null) }
     var unlockTimeout by remember { mutableIntStateOf(settingsPrefs.getInt("unlock_timeout_seconds", 0)) }
+    var timeoutPreferenceMessage by remember { mutableStateOf<String?>(null) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -624,10 +626,16 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                         enabled = true,
                         onCheckedChange = { enabled ->
                             val saved = settingsPrefs.edit().putBoolean("biometric_unlock_enabled", enabled).commit()
-                            if (saved) biometricToggle = enabled
+                            if (saved) {
+                                biometricToggle = enabled
+                                biometricPreferenceMessage = null
+                            } else {
+                                biometricPreferenceMessage = "Biometric preference could not be saved. The previous setting is unchanged."
+                            }
                         }
                     )
                 }
+                biometricPreferenceMessage?.let { Text(it, color = Color(0xFFFF7777), fontSize = 11.sp) }
                 Text("This switch controls the biometric-first prompt for every protected app. If authentication fails or is cancelled, use your single N APP LOCK master credential instead.", color = Muted, fontSize = 11.sp)
             }
         }
@@ -640,13 +648,19 @@ private fun SettingsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                         FilterChip(
                             selected = unlockTimeout == seconds,
                             onClick = {
-                                unlockTimeout = seconds
-                                settingsPrefs.edit().putInt("unlock_timeout_seconds", seconds).apply()
+                                val saved = settingsPrefs.edit().putInt("unlock_timeout_seconds", seconds).commit()
+                                if (saved) {
+                                    unlockTimeout = seconds
+                                    timeoutPreferenceMessage = null
+                                } else {
+                                    timeoutPreferenceMessage = "Unlock timeout could not be saved. The previous setting is unchanged."
+                                }
                             },
                             label = { Text(if (seconds == 0) "Until exit" else "${seconds}s") }
                         )
                     }
                 }
+                timeoutPreferenceMessage?.let { Text(it, color = Color(0xFFFF7777), fontSize = 11.sp) }
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
