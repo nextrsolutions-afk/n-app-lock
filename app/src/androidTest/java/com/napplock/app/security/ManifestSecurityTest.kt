@@ -7,6 +7,7 @@ import com.napplock.app.MainActivity
 import org.xmlpull.v1.XmlPullParser
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -58,7 +59,16 @@ class ManifestSecurityTest {
     fun protectionComponentsAreNotExported() {
         val info = packageInfo()
         info.receivers.orEmpty().forEach { receiver ->
-            assertFalse("Receiver must not be exported: ${receiver.name}", receiver.exported)
+            if (receiver.name == "com.napplock.app.protection.NAppLockDeviceAdminReceiver") {
+                assertTrue("Device-admin receiver must be available for managed provisioning", receiver.exported)
+                assertEquals(
+                    "Device-admin receiver must require the platform binding permission",
+                    "android.permission.BIND_DEVICE_ADMIN",
+                    receiver.permission
+                )
+            } else {
+                assertFalse("Receiver must not be exported: ${receiver.name}", receiver.exported)
+            }
         }
         info.services.orEmpty().forEach { service ->
             assertFalse("Service must not be exported: ${service.name}", service.exported)
