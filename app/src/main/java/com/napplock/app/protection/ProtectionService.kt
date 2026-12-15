@@ -111,14 +111,19 @@ class ProtectionService : Service() {
                             return@post
                         }
                         val pendingAuthTarget = pendingInternalAuthTarget
-                        if (pendingAuthTarget != null && current == pendingAuthTarget) {
+                        val nowElapsed = SystemClock.elapsedRealtime()
+                        if (pendingAuthTarget != null && current == null && nowElapsed < pendingInternalAuthUntil) {
+                            // UsageEvents can briefly return no foreground package during the
+                            // biometric-to-target handoff. Do not mistake that gap for app exit.
+                            handler.postDelayed(this, POLL_MS)
+                            return@post
+                        } else if (pendingAuthTarget != null && current == pendingAuthTarget) {
                             // The target app has resumed after our biometric activity. Keep its
                             // successful unlock state; this is not an app-exit transition.
                             pendingInternalAuthTarget = null
                             pendingInternalAuthUntil = 0L
                         } else if (pendingAuthTarget != null &&
-                            (current == null || current != packageName ||
-                                SystemClock.elapsedRealtime() >= pendingInternalAuthUntil)
+                            (current != packageName || nowElapsed >= pendingInternalAuthUntil)
                         ) {
                             pendingInternalAuthTarget = null
                             pendingInternalAuthUntil = 0L
