@@ -129,7 +129,7 @@ jobs:
           test -f "$ANDROID_AVD_HOME/n-app-lock-ci.ini"
           avdmanager list avd
           adb start-server
-          "$ANDROID_HOME/emulator/emulator" -avd n-app-lock-ci -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel off -memory 2048 -cores 2 -wipe-data > /tmp/n-app-lock-emulator.log 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd n-app-lock-ci -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on -memory 4096 -cores 2 -wipe-data > /tmp/n-app-lock-emulator.log 2>&1 &
           EMULATOR_PID=$!
           if ! timeout 300 adb wait-for-device; then
             echo "Android emulator did not register with ADB. Emulator output:"
