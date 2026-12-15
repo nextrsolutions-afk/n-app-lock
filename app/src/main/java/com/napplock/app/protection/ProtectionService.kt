@@ -597,6 +597,11 @@ class ProtectionService : Service() {
             }.getOrDefault(false)
             if (!prerequisitesReady) return false
 
+            // On an enterprise-managed device, apply Android's supported policy
+            // that disables user force-stop controls for this package. On ordinary
+            // personal installs this is a safe no-op and the system Stop button remains.
+            ManagedDeviceProtection.enforceIfDeviceOwner(appContext)
+
             return try {
                 appContext.startForegroundService(intent)
                 val saved = prefs.edit()
